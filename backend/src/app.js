@@ -15,6 +15,8 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import swapRoutes from "./routes/swapRoutes.js";
+import cartRoutes from "./routes/cartRoutes.js";
+import returnRoutes from "./routes/returnRoutes.js";
 
 dotenv.config();
 connectDB();
@@ -37,6 +39,8 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/swaps", swapRoutes);
+app.use("/api/cart", cartRoutes);
+app.use("/api/return", returnRoutes);
 
 app.get("/", (req, res) => res.send("Library Management API is running"));
 

@@ -9,7 +9,7 @@ export default function EditBook() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ 
     title: "", author: "", isbn: "", category: BOOK_CATEGORIES[0], 
-    description: "", totalCopies: 1, publishedYear: "", publisher: "", price: 0 
+    description: "", totalCopies: 1, availableCopies: 1, publishedYear: "", publisher: "", price: 0 
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -60,7 +60,7 @@ export default function EditBook() {
             <div className="form-grid">
               <div className="field field-full"><label>Tên sách *</label><input name="title" value={form.title} onChange={handleChange} required /></div>
               <div className="field"><label>Tác giả *</label><input name="author" value={form.author} onChange={handleChange} required /></div>
-              <div className="field"><label>ISBN</label><input name="isbn" value={form.isbn || ""} onChange={handleChange} placeholder="Để trống hệ thống tự tạo" /></div>
+
               <div className="field">
                 <label>Thể loại</label>
                 <select name="category" value={form.category || ""} onChange={handleChange}>
@@ -70,22 +70,31 @@ export default function EditBook() {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
                 <div className="field">
-                  <label>Số lượng bản *</label>
+                  <label>Số lượng bản (Tổng) *</label>
                   <input name="totalCopies" type="number" min="1" value={form.totalCopies} onChange={handleChange} required />
                 </div>
+                <div className="field">
+                  <label>Tồn kho (Có sẵn) *</label>
+                  <input name="availableCopies" type="number" min="0" value={form.availableCopies} onChange={(e) => setForm({...form, availableCopies: Number(e.target.value)})} required />
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
                 <div className="field">
                   <label>Giá bán (VNĐ) - Nhập 0 nếu không bán</label>
                   <input name="price" type="number" min="0" value={form.price} onChange={handleChange} />
                 </div>
+                <div className="field">
+                  <label>Năm xuất bản</label>
+                  <input name="publishedYear" type="number" value={form.publishedYear || ""} onChange={handleChange} />
+                </div>
               </div>
-              <div className="field"><label>Năm xuất bản</label><input name="publishedYear" type="number" value={form.publishedYear || ""} onChange={handleChange} /></div>
               <div className="field field-full"><label>Nhà xuất bản</label><input name="publisher" value={form.publisher || ""} onChange={handleChange} /></div>
               <div className="field field-full"><label>Mô tả</label><textarea name="description" rows={3} value={form.description || ""} onChange={handleChange} /></div>
             </div>
             {error && <div className="alert alert-error">{error}</div>}
             {success && <div className="alert alert-success">{success}</div>}
             <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
-              <button type="submit" className="btn btn-primary">Lưu thay đổi</button>
+              <button type="submit" className="btn btn-primary">Cập nhật</button>
               <button type="button" className="btn btn-ghost" onClick={() => navigate("/books")}>Hủy</button>
             </div>
           </form>

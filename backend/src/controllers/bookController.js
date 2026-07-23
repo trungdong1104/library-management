@@ -23,8 +23,15 @@ export const getBooks = async (req, res) => {
       else if (req.query.sort === 'rating') sortObj = { averageRating: -1 };
     }
 
-    const books = await Book.find(filter).sort(sortObj);
-    res.json(books);
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 8;
+    const skip = (page - 1) * limit;
+
+    const totalBooks = await Book.countDocuments(filter);
+    const totalPages = Math.ceil(totalBooks / limit);
+
+    const books = await Book.find(filter).sort(sortObj).skip(skip).limit(limit);
+    res.json({ books, totalPages, currentPage: page });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -58,11 +65,29 @@ export const createBook = async (req, res) => {
 
 export const updateBook = async (req, res) => {
   try {
-    const book = await Book.findByIdAndUpdate(req.params.id, req.body, {
+    const existingBook = await Book.findById(req.params.id);
+    if (!existingBook) return res.status(404).json({ message: "Book not found" });
+
+    const data = { ...req.body };
+    
+    // Nếu admin thay đổi tổng số lượng bản sao
+    if (data.totalCopies !== undefined && data.totalCopies !== existingBook.totalCopies) {
+      const difference = data.totalCopies - existingBook.totalCopies;
+      data.availableCopies = existingBook.availableCopies + difference;
+      
+      // Không cho phép giảm tổng số lượng xuống thấp hơn số lượng sách đang cho mượn
+      if (data.availableCopies < 0) {
+        return res.status(400).json({ 
+          message: `Không thể giảm tổng số lượng xuống ${data.totalCopies} vì hiện đang có ${existingBook.totalCopies - existingBook.availableCopies} cuốn đang được mượn.` 
+        });
+      }
+    }
+
+    const book = await Book.findByIdAndUpdate(req.params.id, data, {
       new: true,
       runValidators: true,
     });
-    if (!book) return res.status(404).json({ message: "Book not found" });
+    
     res.json(book);
   } catch (err) {
     res.status(500).json({ message: err.message });

@@ -13,6 +13,7 @@ export default function Sidebar() {
   const [showNotif, setShowNotif] = useState(false);
 
   const fetchNotifications = async () => {
+    if (!user) return;
     try {
       const res = await api.get("/notifications");
       setNotifications(res.data);
@@ -22,10 +23,12 @@ export default function Sidebar() {
   };
 
   useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 60000); // Check every minute
-    return () => clearInterval(interval);
-  }, []);
+    if (user) {
+      fetchNotifications();
+      const interval = setInterval(fetchNotifications, 30000); // 30s
+      return () => clearInterval(interval);
+    }
+  }, [user]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -43,26 +46,36 @@ export default function Sidebar() {
   const nav = [
     { label: "Danh mục sách", path: "/books", icon: "📚" },
     { label: "Chợ đổi sách", path: "/swaps", icon: "♻️" },
-    ...(canManage ? [
-      { label: "Quản lý đổi sách (Admin)", path: "/admin/swaps", icon: "🚚" },
-      { label: "Mượn trả", path: "/borrows", icon: "🔄" },
-      { label: "Thành viên", path: "/members", icon: "👥" },
-      { label: "Thống kê", path: "/statistics", icon: "📊" },
-      { label: "Danh sách đặt trước", path: "/reservations", icon: "📋" },
-      { label: "Đơn mua sách", path: "/orders", icon: "📦" },
-      { label: "Quản lý Hỗ trợ", path: "/support", icon: "💬" },
-    ] : [
-      { label: "Sách đổi của tôi", path: "/my-swaps", icon: "📦" },
-      { label: "Sách đã mượn", path: "/borrows", icon: "📖" },
-      { label: "Đơn mua sách", path: "/orders", icon: "📦" },
-      { label: "Liên hệ Admin", path: "/support", icon: "💬" },
-      { label: "Hồ sơ của tôi", path: "/profile", icon: "👤" },
-    ]),
   ];
 
+  if (user) {
+    if (canManage) {
+      nav.push(
+        { label: "Mượn trả", path: "/borrows", icon: "🔄" },
+        { label: "Thành viên", path: "/members", icon: "👥" },
+        { label: "Quản lý Đổi sách", path: "/admin/swaps", icon: "🔄" },
+        { label: "Quản lý Trả sách", path: "/admin/returns", icon: "📦" },
+        { label: "Thống kê", path: "/statistics", icon: "📊" },
+        { label: "Danh sách đặt trước", path: "/reservations", icon: "📋" },
+        { label: "Đơn mua sách", path: "/orders", icon: "📦" },
+        { label: "Quản lý Hỗ trợ", path: "/support", icon: "💬" }
+      );
+    } else {
+      nav.push(
+        { label: "Sách đổi của tôi", path: "/my-swaps", icon: "📦" },
+        { label: "Sách đã mượn", path: "/borrows", icon: "📖" },
+        { label: "Yêu cầu trả sách", path: "/returns", icon: "📝" },
+        { label: "Đơn mua sách", path: "/orders", icon: "📦" },
+        { label: "Giỏ sách", path: "/cart", icon: "🛒" },
+        { label: "Liên hệ Admin", path: "/support", icon: "💬" }
+      );
+    }
+  }
+
   return (
-    <aside className="app-sidebar">
-      <div className="app-brand" onClick={() => navigate("/books")} style={{ cursor: "pointer" }}>
+    <>
+      <aside className="app-sidebar">
+        <div className="app-brand" onClick={() => navigate("/books")} style={{ cursor: "pointer" }}>
         <div className="app-brand-icon">L</div>
         <div>
           <div className="app-brand-mark">Thư Viện</div>
@@ -88,18 +101,52 @@ export default function Sidebar() {
           </button>
         ))}
 
-        <div style={{ marginTop: 8 }}>
-          <button className="app-nav-btn" onClick={() => setShowNotif(!showNotif)}>
-            <span>🔔</span>
-            Thông báo
-              {unreadCount > 0 && (
-                <span style={{ background: "var(--danger)", color: "#fff", fontSize: 11, padding: "2px 6px", borderRadius: 10, marginLeft: "auto", fontWeight: "bold" }}>
-                  {unreadCount}
-                </span>
-              )}
-          </button>
-        </div>
+        {user && (
+          <div style={{ marginTop: 8 }}>
+            <button className="app-nav-btn" onClick={() => setShowNotif(!showNotif)}>
+              <span>🔔</span>
+              Thông báo
+                {unreadCount > 0 && (
+                  <span style={{ background: "var(--danger)", color: "#fff", fontSize: 11, padding: "2px 6px", borderRadius: 10, marginLeft: "auto", fontWeight: "bold" }}>
+                    {unreadCount}
+                  </span>
+                )}
+            </button>
+          </div>
+        )}
       </nav>
+
+      <div className="app-user-section">
+        {user ? (
+          <>
+            <div 
+              className="app-user-info" 
+              onClick={() => navigate("/profile")} 
+              style={{ cursor: "pointer", padding: "4px 8px", borderRadius: "var(--radius-sm)", transition: "background 0.2s", marginBottom: "8px" }}
+              onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-hover)"}
+              onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+              title="Xem hồ sơ cá nhân"
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ width: 28, height: 28, borderRadius: 14, background: "var(--primary-light)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>
+                  👤
+                </div>
+                <div style={{ overflow: "hidden" }}>
+                  <span className="app-user-name" style={{ display: "block", fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.name}</span>
+                  <span className="app-user-role" style={{ fontSize: 11, color: "var(--text-muted)", display: "block" }}>{user.role}</span>
+                </div>
+              </div>
+            </div>
+            <button className="btn btn-ghost btn-sm" style={{ width: "100%" }} onClick={logout}>Đăng xuất</button>
+          </>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => navigate("/login")}>Đăng nhập</button>
+            <button className="btn btn-ghost" style={{ width: "100%" }} onClick={() => navigate("/register")}>Đăng ký</button>
+          </div>
+        )}
+      </div>
+    </aside>
 
       {/* Notification Drawer Overlay */}
       {showNotif && (
@@ -143,14 +190,6 @@ export default function Sidebar() {
           )}
         </div>
       </div>
-
-      <div className="app-user-section">
-        <div className="app-user-info">
-          <span className="app-user-name">{user?.name}</span>
-          <span className="app-user-role">{user?.role}</span>
-        </div>
-        <button className="btn btn-ghost btn-sm" style={{ width: "100%" }} onClick={logout}>Đăng xuất</button>
-      </div>
-    </aside>
+    </>
   );
 }

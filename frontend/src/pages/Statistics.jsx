@@ -64,7 +64,7 @@ export default function Statistics() {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: 24, marginBottom: 24 }}>
             <div style={{ background: "var(--bg-card)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)", boxShadow: "var(--shadow-sm)" }}>
-              <h3 style={{ fontFamily: "var(--font-display)", fontSize: 16, marginBottom: 24, color: "var(--text-main)" }}>Xu hướng mượn sách (6 tháng)</h3>
+              <h3 style={{ fontFamily: "var(--font-display)", fontSize: 16, marginBottom: 24, color: "var(--text-main)" }}>Xu hướng mượn sách</h3>
               <div style={{ width: '100%', height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={borrowsByMonth}>

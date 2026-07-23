@@ -1,0 +1,168 @@
+import { useEffect, useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import cartService from "../services/cartService";
+import { getCoverUrl } from "../utils/imageHelper";
+
+export default function Cart() {
+  const [cart, setCart] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState(null);
+  const [deliveryMethod, setDeliveryMethod] = useState("pickup");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("cod");
+  
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchCart();
+  }, []);
+
+  const fetchCart = async () => {
+    try {
+      setLoading(true);
+      const data = await cartService.getCart();
+      setCart(data);
+    } catch (err) {
+      console.error(err);
+      setMessage({ type: "error", text: "Lỗi tải giỏ hàng." });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemove = async (bookId) => {
+    try {
+      const data = await cartService.removeFromCart(bookId);
+      setCart(data);
+    } catch (err) {
+      setMessage({ type: "error", text: "Không thể xóa sách khỏi giỏ hàng." });
+    }
+  };
+
+  const handleConfirm = async (e) => {
+    e.preventDefault();
+    if (deliveryMethod === "delivery" && (!deliveryAddress || !deliveryPhone)) {
+      setMessage({ type: "error", text: "Vui lòng nhập địa chỉ và số điện thoại giao hàng." });
+      return;
+    }
+    
+    try {
+      await cartService.confirmBorrow({
+        deliveryMethod,
+        deliveryAddress,
+        deliveryPhone,
+        paymentMethod
+      });
+      setMessage({ type: "success", text: "Đã tạo đơn mượn thành công!" });
+      setCart(null);
+      setTimeout(() => {
+        navigate("/borrows");
+      }, 2000);
+    } catch (err) {
+      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi tạo đơn mượn." });
+    }
+  };
+
+  if (loading) return <div>Đang tải giỏ hàng...</div>;
+
+  return (
+    <>
+      <div className="section-header">
+        <h2 className="section-title">Giỏ Sách Của Bạn 🛒</h2>
+      </div>
+
+      {message && (
+        <div className={`alert ${message.type === "error" ? "alert-error" : "alert-success"}`} style={{ marginBottom: 24 }}>
+          {message.text}
+        </div>
+      )}
+
+      {(!cart || !cart.items || cart.items.length === 0) && !message?.text.includes("thành công") ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">🛒</div>
+          <p className="empty-state-title">Giỏ hàng trống</p>
+          <p>Hãy dạo quanh thư viện và thêm vài cuốn sách nhé!</p>
+          <Link to="/books" className="btn btn-primary" style={{ marginTop: 16 }}>Đến Thư Viện</Link>
+        </div>
+      ) : (cart && cart.items.length > 0 &&
+        <div style={{ display: "flex", gap: 32, alignItems: "flex-start" }}>
+          {/* Cột danh sách sách */}
+          <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: 16 }}>
+            {cart.items.map((item) => (
+              <div key={item.bookId._id} style={{ background: "var(--bg-card)", padding: 16, borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)", display: "flex", gap: 16 }}>
+                <div style={{ width: 70, height: 100, borderRadius: "var(--radius-sm)", overflow: "hidden", background: "var(--bg-hover)", flexShrink: 0 }}>
+                  {item.bookId.coverImage ? (
+                    <img src={getCoverUrl(item.bookId.coverImage)} alt={item.bookId.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>Sách</div>
+                  )}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>{item.bookId.title}</h4>
+                  <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 8 }}>Tác giả: {item.bookId.author}</p>
+                  <p style={{ fontSize: 13, color: "var(--text-main)" }}>Số lượng: {item.quantity}</p>
+                </div>
+                <div>
+                  <button className="btn btn-danger btn-sm" onClick={() => handleRemove(item.bookId._id)}>Xóa</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Cột form thông tin mượn */}
+          <div style={{ flex: 1, background: "var(--bg-card)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)" }}>
+            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16 }}>Thông tin mượn</h3>
+            <form onSubmit={handleConfirm} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="field">
+                <label>Hình thức nhận sách</label>
+                <select value={deliveryMethod} onChange={(e) => setDeliveryMethod(e.target.value)}>
+                  <option value="pickup">Đến lấy trực tiếp tại Thư viện</option>
+                  <option value="delivery">Giao tận nhà</option>
+                </select>
+              </div>
+
+              {deliveryMethod === "delivery" && (
+                <>
+                  <div className="field">
+                    <label>Địa chỉ nhận sách *</label>
+                    <input 
+                      type="text" 
+                      placeholder="Số nhà, đường, phường, quận..." 
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Số điện thoại *</label>
+                    <input 
+                      type="text" 
+                      placeholder="Ví dụ: 0912345678" 
+                      value={deliveryPhone}
+                      onChange={(e) => setDeliveryPhone(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Phương thức thanh toán phí giao hàng</label>
+                    <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                      <option value="cod">Thanh toán khi nhận sách (COD)</option>
+                      <option value="bank">Chuyển khoản Ngân hàng</option>
+                      <option value="momo">Ví MoMo</option>
+                    </select>
+                  </div>
+                  <div style={{ padding: 12, background: "var(--bg-body)", borderRadius: "var(--radius-sm)" }}>
+                    <p style={{ fontSize: 14, fontWeight: 500, margin: "0 0 8px 0" }}>Phí giao hàng: <span style={{ color: "var(--warning)" }}>30.000đ</span></p>
+                  </div>
+                </>
+              )}
+
+              <button type="submit" className="btn btn-primary" style={{ marginTop: 8, padding: 12 }}>Xác nhận mượn</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -24,6 +24,7 @@ export default function BookDetail() {
   const [deliveryMethod, setDeliveryMethod] = useState("pickup");
   const [deliveryAddress, setDeliveryAddress] = useState(user?.address || "");
   const [deliveryPhone, setDeliveryPhone] = useState(user?.phone || "");
+  const [paymentMethod, setPaymentMethod] = useState("cod");
   const [buyQuantity, setBuyQuantity] = useState(1);
 
   const fetchData = async () => {
@@ -51,7 +52,7 @@ export default function BookDetail() {
       if (!deliveryPhone) return setMessage({ type: "error", text: "Vui lòng nhập số điện thoại giao hàng." });
     }
     try {
-      await api.post("/borrows", { bookId: id, deliveryMethod, deliveryAddress, deliveryPhone });
+      await api.post("/borrows", { bookId: id, deliveryMethod, deliveryAddress, deliveryPhone, paymentMethod });
       setMessage({ type: "success", text: "Mượn sách thành công! Bạn có thể theo dõi tiến độ giao hàng ở mục Sách đã mượn." });
       setShowBorrowModal(false);
       fetchData();
@@ -81,6 +82,11 @@ export default function BookDetail() {
 
   const submitReview = async (e) => {
     e.preventDefault();
+    if (!user) {
+      alert("Bạn cần đăng nhập để đánh giá!");
+      navigate("/login");
+      return;
+    }
     setReviewMessage(null);
     if (rating === 0) {
       setReviewMessage({ type: "error", text: "Vui lòng chọn số sao." });
@@ -98,6 +104,11 @@ export default function BookDetail() {
   };
 
   const handleReserve = async () => {
+    if (!user) {
+      alert("Bạn cần đăng nhập để đặt gạch!");
+      navigate("/login");
+      return;
+    }
     setMessage(null);
     try {
       await api.post("/reservations", { bookId: id });
@@ -157,7 +168,7 @@ export default function BookDetail() {
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 4 }}>Tình trạng</span>
               <span className={`badge ${available ? "badge-ok" : "badge-none"}`} style={{ padding: "6px 12px", fontSize: 14 }}>
-                {available ? `Còn ${book.availableCopies}/${book.totalCopies} bản` : "Đã hết sách"}
+                {available ? `Còn ${book.availableCopies} cuốn` : "Đã hết sách"}
               </span>
             </div>
             
@@ -165,11 +176,17 @@ export default function BookDetail() {
 
             {!canManage && available && (
               <div style={{ display: "flex", gap: 12 }}>
-                <button className="btn btn-primary" onClick={() => setShowBorrowModal(true)} style={{ padding: "12px 24px" }}>
+                <button className="btn btn-primary" onClick={() => {
+                  if (!user) { alert("Bạn cần đăng nhập để mượn sách!"); navigate("/login"); return; }
+                  setShowBorrowModal(true)
+                }} style={{ padding: "12px 24px" }}>
                   Mượn sách
                 </button>
                 {book.price > 0 && (
-                  <button className="btn btn-warning" onClick={() => setShowBuyModal(true)} style={{ padding: "12px 24px", background: "var(--warning)", color: "#fff", border: "none" }}>
+                  <button className="btn btn-warning" onClick={() => {
+                    if (!user) { alert("Bạn cần đăng nhập để mua sách!"); navigate("/login"); return; }
+                    setShowBuyModal(true)
+                  }} style={{ padding: "12px 24px", background: "var(--warning)", color: "#fff", border: "none" }}>
                     Mua ({book.price.toLocaleString("vi-VN")}đ)
                   </button>
                 )}
@@ -300,13 +317,47 @@ export default function BookDetail() {
                   </div>
                   <div className="field">
                     <label>Địa chỉ giao hàng</label>
-                    <textarea rows={3} value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} required placeholder="Số nhà, đường, phường, quận..." />
+                    <textarea rows={2} value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} required placeholder="Số nhà, đường, phường, quận..." />
+                  </div>
+                  
+                  <div className="field">
+                    <label>Phương thức thanh toán</label>
+                    <div style={{ display: "flex", gap: 12 }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                        <input type="radio" name="payment" value="cod" checked={paymentMethod === "cod"} onChange={(e) => setPaymentMethod(e.target.value)} />
+                        Tiền mặt (COD)
+                      </label>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                        <input type="radio" name="payment" value="momo" checked={paymentMethod === "momo"} onChange={(e) => setPaymentMethod(e.target.value)} />
+                        Ví Momo
+                      </label>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                        <input type="radio" name="payment" value="bank" checked={paymentMethod === "bank"} onChange={(e) => setPaymentMethod(e.target.value)} />
+                        Chuyển khoản
+                      </label>
+                    </div>
+                  </div>
+
+                  <div style={{ background: "var(--bg-hover)", padding: 16, borderRadius: "var(--radius-md)", marginBottom: 20 }}>
+                    <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Hóa đơn thanh toán</h4>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: 14 }}>
+                      <span style={{ color: "var(--text-muted)" }}>Phí mượn sách</span>
+                      <span>0đ</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12, fontSize: 14, borderBottom: "1px dashed var(--border-light)", paddingBottom: 12 }}>
+                      <span style={{ color: "var(--text-muted)" }}>Phí giao hàng</span>
+                      <span>30.000đ</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: 16 }}>
+                      <span>Tổng cộng</span>
+                      <span style={{ color: "var(--warning)" }}>30.000đ</span>
+                    </div>
                   </div>
                 </>
               )}
-              <div style={{ display: "flex", gap: 12, marginTop: 24, justifyContent: "flex-end" }}>
+              <div style={{ display: "flex", gap: 12, marginTop: 12, justifyContent: "flex-end" }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowBorrowModal(false)}>Hủy</button>
-                <button type="submit" className="btn btn-primary">Xác nhận mượn</button>
+                <button type="submit" className="btn btn-primary">{deliveryMethod === "delivery" ? "Thanh toán & Mượn sách" : "Xác nhận mượn"}</button>
               </div>
             </form>
           </div>

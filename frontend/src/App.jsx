@@ -20,7 +20,11 @@ import Orders from "./pages/Orders";
 import SwapHub from "./pages/SwapHub";
 import MySwaps from "./pages/MySwaps";
 import SwapAdmin from "./pages/SwapAdmin";
+import Cart from "./pages/Cart";
+import ReturnList from "./pages/ReturnList";
+import AdminReturn from "./pages/AdminReturn";
 import FloatingChatbot from "./components/FloatingChatbot";
+import AppLayout from "./components/AppLayout";
 
 function App() {
   return (
@@ -31,41 +35,25 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route
-            path="/books"
-            element={
-              <ProtectedRoute>
-                <Books />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/books/add"
-            element={
-              <ProtectedRoute>
-                <AddBook />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/borrows"
-            element={
-              <ProtectedRoute>
-                <Borrows />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/statistics" element={<ProtectedRoute><Statistics /></ProtectedRoute>} />
-          <Route path="/books/edit/:id" element={<ProtectedRoute><EditBook /></ProtectedRoute>} />
-          <Route path="/books/:id" element={<ProtectedRoute><BookDetail /></ProtectedRoute>} />
-          <Route path="/members" element={<ProtectedRoute><Members /></ProtectedRoute>} />
-          <Route path="/reservations" element={<ProtectedRoute><Reservations /></ProtectedRoute>} />
-          <Route path="/support" element={<ProtectedRoute><Support /></ProtectedRoute>} />
-          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-          <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
-          <Route path="/swaps" element={<ProtectedRoute><SwapHub /></ProtectedRoute>} />
-          <Route path="/my-swaps" element={<ProtectedRoute><MySwaps /></ProtectedRoute>} />
-          <Route path="/admin/swaps" element={<ProtectedRoute><SwapAdmin /></ProtectedRoute>} />
+          <Route path="/books" element={<AppLayout><Books /></AppLayout>} />
+          <Route path="/swaps" element={<AppLayout><SwapHub /></AppLayout>} />
+          
+          <Route path="/books/add" element={<AppLayout><ProtectedRoute><AddBook /></ProtectedRoute></AppLayout>} />
+          <Route path="/borrows" element={<AppLayout><ProtectedRoute><Borrows /></ProtectedRoute></AppLayout>} />
+          <Route path="/statistics" element={<AppLayout><ProtectedRoute><Statistics /></ProtectedRoute></AppLayout>} />
+          <Route path="/books/edit/:id" element={<AppLayout><ProtectedRoute><EditBook /></ProtectedRoute></AppLayout>} />
+          <Route path="/books/:id" element={<AppLayout><BookDetail /></AppLayout>} />
+          <Route path="/members" element={<AppLayout><ProtectedRoute><Members /></ProtectedRoute></AppLayout>} />
+          <Route path="/reservations" element={<AppLayout><ProtectedRoute><Reservations /></ProtectedRoute></AppLayout>} />
+          <Route path="/support" element={<AppLayout><ProtectedRoute><Support /></ProtectedRoute></AppLayout>} />
+          <Route path="/profile" element={<AppLayout><ProtectedRoute><Profile /></ProtectedRoute></AppLayout>} />
+          <Route path="/orders" element={<AppLayout><ProtectedRoute><Orders /></ProtectedRoute></AppLayout>} />
+          <Route path="/cart" element={<AppLayout><ProtectedRoute><Cart /></ProtectedRoute></AppLayout>} />
+          <Route path="/returns" element={<AppLayout><ProtectedRoute><ReturnList /></ProtectedRoute></AppLayout>} />
+          <Route path="/admin/returns" element={<AppLayout><ProtectedRoute><AdminReturn /></ProtectedRoute></AppLayout>} />
+          <Route path="/my-swaps" element={<AppLayout><ProtectedRoute><MySwaps /></ProtectedRoute></AppLayout>} />
+          <Route path="/admin/swaps" element={<AppLayout><ProtectedRoute><SwapAdmin /></ProtectedRoute></AppLayout>} />
+          
           <Route path="*" element={<Navigate to="/books" replace />} />
         </Routes>
         <FloatingChatbot />

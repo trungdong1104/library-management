@@ -6,7 +6,15 @@ export default function Members() {
   const [members, setMembers] = useState([]);
   const [selected, setSelected] = useState(null);
   const [message, setMessage] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
   const { user } = useAuth();
+
+  const filteredMembers = members.filter(m => {
+    const nameStr = m.name || "";
+    const emailStr = m.email || "";
+    return nameStr.toLowerCase().includes(searchTerm.toLowerCase()) || 
+           emailStr.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   const fetchMembers = async () => {
     const res = await api.get("/members");
@@ -35,19 +43,28 @@ export default function Members() {
 
   return (
     <>
-      <div className="section-header">
+      <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h2 className="section-title">Quản lý thành viên</h2>
           <p style={{ color: "var(--text-muted)", fontSize: 14 }}>{members.length} thành viên đã đăng ký</p>
+        </div>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <input 
+            type="text" 
+            placeholder="🔍 Tìm tên hoặc email..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{ padding: "8px 16px", borderRadius: "20px", border: "1px solid var(--border-light)", outline: "none", width: 250 }}
+          />
         </div>
       </div>
 
       {message && <div className={`alert ${message.type === "error" ? "alert-error" : "alert-success"}`} style={{ marginBottom: 24 }}>{message.text}</div>}
 
-      {members.length === 0 ? (
+      {filteredMembers.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">👥</div>
-          <p className="empty-state-title">Chưa có thành viên nào</p>
+          <p className="empty-state-title">{searchTerm ? "Không tìm thấy thành viên nào" : "Chưa có thành viên nào"}</p>
         </div>
       ) : (
         <div style={{ overflowX: "auto" }}>
@@ -55,18 +72,16 @@ export default function Members() {
             <thead>
               <tr>
                 <th>Họ tên</th>
-                <th>SĐT</th>
                 <th>Email</th>
                 <th>Ngày tham gia</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => (
+              {filteredMembers.map((m) => (
                 <React.Fragment key={m._id}>
                   <tr>
                     <td style={{ fontWeight: 500, color: "var(--text-main)" }}>{m.name}</td>
-                    <td style={{ color: "var(--text-main)" }}>{m.phone || "-"}</td>
                     <td style={{ color: "var(--text-muted)" }}>{m.email}</td>
                     <td>{new Date(m.createdAt).toLocaleDateString("vi-VN")}</td>
                     <td>
@@ -82,12 +97,7 @@ export default function Members() {
                   </tr>
                   {selected?.member._id === m._id && (
                     <tr style={{ background: "var(--bg-hover)" }}>
-                      <td colSpan="5" style={{ padding: "24px 32px" }}>
-                        <div style={{ marginBottom: 24, padding: 16, background: "var(--bg-body)", borderRadius: "var(--radius-md)", border: "1px solid var(--border-light)" }}>
-                          <p style={{ margin: "0 0 8px 0", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, textTransform: "uppercase" }}>Thông tin liên hệ</p>
-                          <p style={{ margin: 0, color: "var(--text-main)" }}><strong>Địa chỉ:</strong> {selected.member.address || "Chưa cập nhật"}</p>
-                          <p style={{ margin: "4px 0 0 0", color: "var(--text-main)" }}><strong>SĐT:</strong> {selected.member.phone || "Chưa cập nhật"}</p>
-                        </div>
+                      <td colSpan="4" style={{ padding: "24px 32px" }}>
                         <h4 style={{ fontFamily: "var(--font-display)", marginBottom: 16 }}>Lịch sử mượn sách ({selected.borrows.length} lượt)</h4>
                         {selected.borrows.length === 0 ? (
                           <p style={{ color: "var(--text-muted)", fontSize: 14 }}>Chưa mượn sách nào.</p>

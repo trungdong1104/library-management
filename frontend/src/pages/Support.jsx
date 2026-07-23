@@ -24,6 +24,13 @@ export default function Support() {
 
   useEffect(() => {
     fetchTickets();
+    
+    // Polling: Tự động tải lại tin nhắn mỗi 3 giây để mô phỏng Real-time
+    const intervalId = setInterval(() => {
+      fetchTickets();
+    }, 3000);
+    
+    return () => clearInterval(intervalId);
   }, []);
 
   const handleSubmit = async (e) => {

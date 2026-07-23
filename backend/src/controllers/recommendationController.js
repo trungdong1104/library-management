@@ -9,7 +9,15 @@ export const getRecommendations = async (req, res) => {
       return res.status(400).json({ message: "Thiếu lịch sử tin nhắn" });
     }
 
-    // Fetch a sample of books (up to 50) including price and description
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === "your_gemini_api_key_here") {
+      return res.json({
+        recommendation: "Hệ thống chưa được cấu hình GEMINI_API_KEY. Vui lòng thêm khóa kết nối vào file .env ở thư mục backend để tôi có thể suy nghĩ nhé!",
+        books: []
+      });
+    }
+
+    // Lấy tối đa 50 cuốn sách để làm ngữ cảnh
     const books = await Book.find({ availableCopies: { $gt: 0 } })
       .select("_id title author category price description")
       .limit(50);
@@ -18,54 +26,60 @@ export const getRecommendations = async (req, res) => {
       `ID: ${b._id.toString()} | Tựa: "${b.title}" | Tác giả: ${b.author} | Thể loại: ${b.category || "Chưa phân loại"} | Giá: ${b.price > 0 ? b.price.toLocaleString("vi-VN") + 'đ' : 'Miễn phí'} | Mô tả: ${b.description ? b.description.substring(0, 150).replace(/\n/g, ' ') + '...' : 'Không có'}`
     ).join("\n");
 
-    const prompt = `Bạn là "Thủ thư AI", một trợ lý ảo thân thiện, thông minh và nhiệt tình của hệ thống thư viện.
+    const systemInstruction = `Bạn là "Thủ thư AI", một trợ lý ảo thân thiện, thông minh và nhiệt tình của hệ thống thư viện.
 Nhiệm vụ của bạn là trò chuyện với độc giả, giải đáp thắc mắc và gợi ý sách khi được yêu cầu.
 
-Danh sách sách hiện có (kèm giá tiền và mô tả ngắn):
+Danh sách sách hiện có trong thư viện:
 ${bookList}
 
-HƯỚNG DẪN QUAN TRỌNG:
-1. Trò chuyện tự nhiên, thấu hiểu cảm xúc và nhu cầu của người dùng (ví dụ: đang buồn cần sách chữa lành, tìm sách rẻ dưới 100k, ...).
-2. Nếu người dùng muốn tìm sách, hãy phân tích Mô tả, Giá tiền và Thể loại để chọn ra TỐI ĐA 5 cuốn phù hợp nhất từ danh sách trên.
+HƯỚNG DẪN BẮT BUỘC:
+1. Giao tiếp tự nhiên, thân thiện và thấu hiểu. Bạn có thể trò chuyện đủ thứ với khách hàng.
+2. Nếu người dùng muốn tìm sách, hãy phân tích yêu cầu và tìm ra tối đa 5 cuốn phù hợp nhất từ danh sách trên.
 3. Giải thích ngắn gọn vì sao bạn đề xuất cuốn sách đó.
-4. BẮT BUỘC TRẢ VỀ CHỈ MỘT CHUỖI JSON ĐÚNG ĐỊNH DẠNG (KHÔNG chứa markdown, KHÔNG có text thừa) với cấu trúc sau:
+4. BẠN PHẢI TRẢ VỀ KẾT QUẢ DƯỚI DẠNG JSON hợp lệ với cấu trúc sau:
 {
-  "message": "Câu trả lời của bạn, tư vấn và giải thích vì sao chọn sách (tiếng Việt)",
-  "bookIds": ["id_sách_1", "id_sách_2"] // Mảng chứa các ID sách, để trống [] nếu không có sách phù hợp hoặc chỉ trò chuyện
-}`;
+  "message": "Câu trả lời của bạn gửi đến người dùng",
+  "bookIds": ["id_sách_1", "id_sách_2"] 
+}
+Lưu ý: bookIds là mảng chứa chính xác ID của sách. Nếu không có sách phù hợp hoặc chỉ là trò chuyện thông thường, hãy để bookIds là [] mảng rỗng.`;
 
-    const apiMessages = [
-      { role: "system", content: prompt },
-      ...messages
-    ];
+    // Chuyển đổi lịch sử tin nhắn sang định dạng của Gemini
+    const geminiMessages = messages.map(msg => ({
+      role: msg.role === "assistant" ? "model" : "user",
+      parts: [{ text: msg.content }]
+    }));
 
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "llama-3.1-8b-instant",
-        messages: apiMessages,
-        temperature: 0.7,
-        max_tokens: 1024,
-        response_format: { type: "json_object" }
+        systemInstruction: {
+          parts: [{ text: systemInstruction }]
+        },
+        contents: geminiMessages,
+        generationConfig: {
+          temperature: 0.7,
+          responseMimeType: "application/json",
+        }
       }),
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(JSON.stringify(data));
+      throw new Error(data.error?.message || "Lỗi từ Gemini API");
     }
 
-    let parsedData = { message: "Không có gợi ý.", bookIds: [] };
-    const text = data.choices?.[0]?.message?.content || "";
+    const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    
+    let parsedData = { message: "Có lỗi xảy ra khi xử lý phản hồi.", bookIds: [] };
     try {
-      parsedData = JSON.parse(text);
+      parsedData = JSON.parse(textResponse);
     } catch (e) {
-      console.error("Failed to parse JSON from AI", text);
+      console.error("Failed to parse JSON from Gemini:", textResponse);
+      parsedData.message = textResponse; // Fallback
     }
 
     const recommendedBooks = await Book.find({ _id: { $in: parsedData.bookIds || [] } });
@@ -74,8 +88,9 @@ HƯỚNG DẪN QUAN TRỌNG:
       recommendation: parsedData.message || "Đây là các cuốn sách phù hợp với bạn:", 
       books: recommendedBooks 
     });
+
   } catch (err) {
-    console.error("Groq error:", err.message);
-    res.status(500).json({ message: err.message });
+    console.error("Gemini API error:", err.message);
+    res.status(500).json({ message: "Lỗi hệ thống AI: " + err.message });
   }
 };

@@ -6,10 +6,13 @@ import User from "../models/User.js";
 // Lấy danh sách sách đang cho trao đổi (trừ sách của chính mình)
 export const getAvailableSwapBooks = async (req, res) => {
   try {
-    const books = await SwapBook.find({ 
-      status: "available",
-      userId: { $ne: req.user.id } 
-    }).populate("userId", "name").sort({ createdAt: -1 });
+    const filter = { status: "available" };
+    
+    // Nếu có req.user (middleware tùy chọn) thì loại trừ sách của họ
+    // Nhưng vì ta bỏ protect, req.user có thể undefined, trả về toàn bộ
+    // Frontend sẽ tự lọc sách của họ ra
+    
+    const books = await SwapBook.find(filter).populate("userId", "name").sort({ createdAt: -1 });
     res.json(books);
   } catch (err) {
     res.status(500).json({ message: err.message });

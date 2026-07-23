@@ -46,7 +46,7 @@ export default function AddBook() {
             <div className="form-grid">
               <div className="field field-full"><label>Tên sách *</label><input name="title" value={form.title} onChange={handleChange} required /></div>
               <div className="field"><label>Tác giả *</label><input name="author" value={form.author} onChange={handleChange} required /></div>
-              <div className="field"><label>ISBN</label><input name="isbn" value={form.isbn} onChange={handleChange} placeholder="Để trống hệ thống tự tạo" /></div>
+
               <div className="field">
                 <label>Thể loại</label>
                 <select name="category" value={form.category} onChange={handleChange}>

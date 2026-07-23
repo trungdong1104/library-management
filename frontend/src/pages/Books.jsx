@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
+import cartService from "../services/cartService";
 import { useAuth } from "../context/AuthContext";
 import { Html5QrcodeScanner } from "html5-qrcode";
 import { getCoverUrl } from "../utils/imageHelper";
@@ -18,24 +19,36 @@ export default function Books() {
 
   const [message, setMessage] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const ITEMS_PER_PAGE = 8;
   const { user } = useAuth();
   const navigate = useNavigate();
   const canManage = user?.role === "admin" || user?.role === "librarian";
 
-  const fetchBooks = async (query = "", cat = "", pub = "", rat = "", srt = "newest") => {
-    let url = "/books?";
+  const fetchBooks = async (query = "", cat = "", pub = "", rat = "", srt = "newest", page = 1) => {
+    let url = `/books?page=${page}&limit=${ITEMS_PER_PAGE}&`;
     if (query) url += `search=${query}&`;
     if (cat) url += `category=${cat}&`;
     if (pub) url += `publisher=${pub}&`;
     if (rat) url += `minRating=${rat}&`;
     if (srt) url += `sort=${srt}&`;
-    const res = await api.get(url);
-    setBooks(res.data);
-    setCurrentPage(1); // Reset to page 1 on new search/fetch
+    try {
+      const res = await api.get(url);
+      // Backend now returns { books, totalPages, currentPage }
+      if (res.data.books) {
+        setBooks(res.data.books);
+        setTotalPages(res.data.totalPages);
+        setCurrentPage(res.data.currentPage);
+      } else {
+        // Fallback if backend hasn't restarted yet
+        setBooks(res.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  useEffect(() => { fetchBooks("", "", "", "", "newest"); }, []);
+  useEffect(() => { fetchBooks("", "", "", "", "newest", 1); }, []);
 
   const handleSearch = (e) => { e.preventDefault(); fetchBooks(search, category, publisher, minRating, sort); };
 
@@ -63,14 +76,20 @@ export default function Books() {
     };
   }, [showScanner]);
 
-  const handleBorrow = async (bookId) => {
+  const handleAddToCart = async (bookId) => {
+    if (!user) {
+      alert("Bạn cần đăng nhập để thêm sách vào giỏ!");
+      navigate("/login");
+      return;
+    }
     setMessage(null);
     try {
-      await api.post("/borrows", { bookId });
-      setMessage({ type: "success", text: "Mượn sách thành công." });
-      fetchBooks(search, category);
+      await cartService.addToCart(bookId, 1);
+      setMessage({ type: "success", text: "Thêm vào giỏ thành công! Vào Giỏ sách để hoàn tất." });
+      // Cập nhật giao diện ngay lập tức mà không cần tải lại trang
+      setBooks(books.map(b => b._id === bookId ? { ...b, availableCopies: b.availableCopies - 1 } : b));
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Mượn sách thất bại." });
+      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi thêm vào giỏ." });
     }
   };
 
@@ -102,12 +121,12 @@ export default function Books() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-end" }}>
           <div style={{ display: "flex", gap: 16 }}>
-            <form className="search-bar" onSubmit={handleSearch}>
+            <form className="search-bar" onSubmit={(e) => { e.preventDefault(); fetchBooks(search, category, publisher, minRating, sort, 1); }}>
               <select 
                 value={category} 
                 onChange={(e) => {
                   setCategory(e.target.value);
-                  fetchBooks(search, e.target.value, publisher, minRating, sort);
+                  fetchBooks(search, e.target.value, publisher, minRating, sort, 1);
                 }}
                 style={{ border: "none", background: "transparent", outline: "none", fontSize: "14px", fontWeight: 500, color: "var(--text-main)", paddingRight: 8, borderRight: "1px solid var(--border-light)", marginRight: 8, cursor: "pointer" }}
               >
@@ -151,7 +170,7 @@ export default function Books() {
                   placeholder="Nhập tên NXB..." 
                   value={publisher} 
                   onChange={(e) => setPublisher(e.target.value)} 
-                  onBlur={() => fetchBooks(search, category, publisher, minRating, sort)}
+                  onBlur={() => fetchBooks(search, category, publisher, minRating, sort, 1)}
                 />
               </div>
               <div className="field" style={{ flex: 1, margin: 0 }}>
@@ -160,7 +179,7 @@ export default function Books() {
                   value={minRating} 
                   onChange={(e) => {
                     setMinRating(e.target.value);
-                    fetchBooks(search, category, publisher, e.target.value, sort);
+                    fetchBooks(search, category, publisher, e.target.value, sort, 1);
                   }}
                 >
                   <option value="">Mọi đánh giá</option>
@@ -177,7 +196,7 @@ export default function Books() {
                   value={sort} 
                   onChange={(e) => {
                     setSort(e.target.value);
-                    fetchBooks(search, category, publisher, minRating, e.target.value);
+                    fetchBooks(search, category, publisher, minRating, e.target.value, 1);
                   }}
                 >
                   <option value="newest">Sách mới nhất</option>
@@ -205,66 +224,118 @@ export default function Books() {
         </div>
       ) : (
         <>
-          <div className="books-grid">
-            {books.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE).map(book => (
-              <div className="book-card" key={book._id}>
-              <div className="book-card-cover" onClick={() => navigate(`/books/${book._id}`)}>
-                {book.coverImage ? (
-                  <img src={getCoverUrl(book.coverImage)} alt={book.title} />
-                ) : (
-                  <span className="book-card-cover-placeholder">?</span>
-                )}
-              </div>
-              <div className="book-card-content">
-                {book.category && <div className="book-card-category">{book.category}</div>}
-                <div className="book-card-title" onClick={() => navigate(`/books/${book._id}`)}>{book.title}</div>
-                <div className="book-card-author">{book.author}</div>
-                
-                <div className="book-card-footer">
-                  <span className={`badge ${book.availableCopies < 1 ? "badge-low" : "badge-ok"}`}>
-                    Còn {book.availableCopies}/{book.totalCopies}
-                  </span>
+          {canManage ? (
+            <div style={{ background: "var(--bg-card)", borderRadius: "var(--radius-lg)", overflow: "hidden", border: "1px solid var(--border-light)", boxShadow: "var(--shadow-sm)" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ background: "var(--bg-hover)", textAlign: "left", fontSize: 12, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Bìa</th>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Tựa sách</th>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Tác giả</th>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Thể loại</th>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Tồn kho</th>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)", textAlign: "right" }}>Hành động</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {books.map((book, index) => (
+                    <tr key={book._id} style={{ borderBottom: "1px solid var(--border-light)", animation: `fadeInUp 0.2s ease-out ${index * 0.03}s backwards` }}>
+                      <td style={{ padding: "6px 12px" }}>
+                        {book.coverImage ? (
+                          <img src={getCoverUrl(book.coverImage)} alt={book.title} style={{ width: 32, height: 46, objectFit: "cover", borderRadius: 4, boxShadow: "var(--shadow-sm)", display: "block" }} />
+                        ) : (
+                          <div style={{ width: 32, height: 46, background: "var(--bg-hover)", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: 16, border: "1px dashed var(--border-light)" }}>?</div>
+                        )}
+                      </td>
+                      <td style={{ padding: "6px 12px", fontWeight: 600, color: "var(--text-main)", cursor: "pointer", maxWidth: 220, fontSize: 13 }} onClick={() => navigate(`/books/${book._id}`)}>
+                        <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{book.title}</div>
+                      </td>
+                      <td style={{ padding: "6px 12px", color: "var(--text-muted)", fontSize: 13 }}>{book.author}</td>
+                      <td style={{ padding: "6px 12px" }}><span className="badge badge-ok" style={{ fontSize: 10, padding: "2px 6px", background: "var(--primary-light)", color: "var(--primary)" }}>{book.category}</span></td>
+                      <td style={{ padding: "6px 12px" }}>
+                        <span className={`badge ${book.availableCopies < 1 ? "badge-low" : "badge-ok"}`} style={{ fontSize: 11, padding: "2px 6px" }}>Còn {book.availableCopies}</span>
+                      </td>
+                      <td style={{ padding: "6px 12px", textAlign: "right" }}>
+                        <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                          <button className="btn btn-sm btn-ghost" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => navigate(`/books/edit/${book._id}`)}>Sửa</button>
+                          <button className="btn btn-sm btn-danger" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => handleDelete(book._id, book.title)}>Xóa</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="books-grid">
+              {books.map(book => (
+                <div className="book-card" key={book._id}>
+                <div className="book-card-cover" onClick={() => navigate(`/books/${book._id}`)}>
+                  {book.coverImage ? (
+                    <img src={getCoverUrl(book.coverImage)} alt={book.title} />
+                  ) : (
+                    <span className="book-card-cover-placeholder">?</span>
+                  )}
+                </div>
+                <div className="book-card-content">
+                  {book.category && <div className="book-card-category">{book.category}</div>}
+                  <div className="book-card-title" onClick={() => navigate(`/books/${book._id}`)}>{book.title}</div>
+                  <div className="book-card-author">{book.author}</div>
                   
-                  <div style={{ display: "flex", gap: 8 }}>
-                    {!canManage && (
+                  <div className="book-card-footer">
+                    <span className={`badge ${book.availableCopies < 1 ? "badge-low" : "badge-ok"}`}>
+                      Còn {book.availableCopies} cuốn
+                    </span>
+                    
+                    <div style={{ display: "flex", gap: 8 }}>
                       <button 
                         className="btn btn-sm btn-accent" 
-                        onClick={() => handleBorrow(book._id)} 
+                        onClick={() => handleAddToCart(book._id)} 
                         disabled={book.availableCopies < 1}
-                        title="Mượn sách này"
+                        title="Thêm vào giỏ sách"
                       >
-                        Mượn
+                        Thêm vào giỏ
                       </button>
-                    )}
-                    {canManage && (
-                      <>
-                        <button className="btn btn-sm btn-ghost" onClick={() => navigate(`/books/edit/${book._id}`)}>Sửa</button>
-                        <button className="btn btn-sm btn-danger" onClick={() => handleDelete(book._id, book.title)}>Xóa</button>
-                      </>
-                    )}
+                    </div>
                   </div>
                 </div>
               </div>
+            ))}
             </div>
-          ))}
-          </div>
+          )}
           
-          {books.length > ITEMS_PER_PAGE && (
+          {totalPages > 1 && (
             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, marginTop: 40, marginBottom: 40 }}>
               <button 
                 className="btn btn-ghost" 
                 disabled={currentPage === 1} 
-                onClick={() => setCurrentPage(p => p - 1)}
+                onClick={() => fetchBooks(search, category, publisher, minRating, sort, currentPage - 1)}
               >
                 ← Trang trước
               </button>
-              <span style={{ fontWeight: 500, color: "var(--text-main)" }}>
-                Trang {currentPage} / {Math.ceil(books.length / ITEMS_PER_PAGE)}
-              </span>
+              
+              <div style={{ display: "flex", gap: 4 }}>
+                {[...Array(totalPages)].map((_, i) => (
+                  <button 
+                    key={i} 
+                    onClick={() => fetchBooks(search, category, publisher, minRating, sort, i + 1)}
+                    style={{
+                      width: 36, height: 36, borderRadius: 18, border: "none",
+                      background: currentPage === i + 1 ? "var(--primary)" : "var(--bg-card)",
+                      color: currentPage === i + 1 ? "#fff" : "var(--text-main)",
+                      fontWeight: 600, cursor: "pointer", transition: "var(--transition)",
+                      boxShadow: currentPage === i + 1 ? "var(--shadow-md)" : "none"
+                    }}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+
               <button 
                 className="btn btn-ghost" 
-                disabled={currentPage === Math.ceil(books.length / ITEMS_PER_PAGE)} 
-                onClick={() => setCurrentPage(p => p + 1)}
+                disabled={currentPage === totalPages} 
+                onClick={() => fetchBooks(search, category, publisher, minRating, sort, currentPage + 1)}
               >
                 Trang sau →
               </button>

@@ -35,13 +35,18 @@ export default function SwapHub() {
   };
 
   const handleOpenModal = async (book) => {
+    if (!user) {
+      alert("Bạn cần đăng nhập để trao đổi sách!");
+      // We don't have navigate imported, let's just alert for now or import it
+      window.location.href = "/login";
+      return;
+    }
     setSelectedBook(book);
     setMessage(null);
     setShowModal(true);
     try {
       const res = await api.get("/swaps/my-books");
       setMyBooks(res.data.filter(b => b.status === "available"));
-      // Optional: prefill address from context or local storage if available
     } catch (err) {
       console.error(err);
     }

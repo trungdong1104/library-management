@@ -15,7 +15,7 @@ import {
 
 const router = express.Router();
 
-router.get("/books", protect, getAvailableSwapBooks);
+router.get("/books", getAvailableSwapBooks);
 router.get("/my-books", protect, getMySwapBooks);
 router.post("/books", protect, createSwapBook);
 router.put("/books/:id", protect, updateSwapBook);
