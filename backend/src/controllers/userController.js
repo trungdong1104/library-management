@@ -3,7 +3,7 @@ import Borrow from "../models/Borrow.js";
 
 export const getMembers = async (req, res) => {
   try {
-    const members = await User.find({ role: "member" }).select("-password").sort({ createdAt: -1 });
+    const members = await User.find({ role: { $ne: "admin" } }).select("-password").sort({ createdAt: -1 });
     res.json(members);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -47,6 +47,29 @@ export const updateProfile = async (req, res) => {
     // Return user without password
     const updatedUser = await User.findById(user._id).select("-password");
     res.json(updatedUser);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+export const updateRole = async (req, res) => {
+  try {
+    const { role } = req.body;
+    if (!["member", "librarian"].includes(role)) {
+      return res.status(400).json({ message: "Invalid role" });
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    
+    if (user.role === "admin") {
+      return res.status(403).json({ message: "Cannot change role of an admin" });
+    }
+
+    user.role = role;
+    await user.save();
+    
+    res.json({ message: "Role updated successfully", user: { _id: user._id, role: user.role } });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const cartItemSchema = new mongoose.Schema({
   bookId: { type: mongoose.Schema.Types.ObjectId, ref: "Book", required: true },
   quantity: { type: Number, required: true, default: 1 },
+  action: { type: String, enum: ['borrow', 'buy'], default: 'borrow' },
 });
 
 const cartSchema = new mongoose.Schema(
