@@ -43,33 +43,34 @@ export default function Sidebar() {
     }
   };
 
-  const nav = [
-    { label: "Danh mục sách", path: "/books", icon: "📚" },
-    { label: "Chợ đổi sách", path: "/swaps", icon: "♻️" },
+  let nav = [
+    { label: "Danh mục sách", path: "/books", icon: "📚" }
   ];
 
-  if (user) {
-    if (canManage) {
-      nav.push(
-        { label: "Mượn trả", path: "/borrows", icon: "🔄" },
-        { label: "Thành viên", path: "/members", icon: "👥" },
-        { label: "Quản lý Đổi sách", path: "/admin/swaps", icon: "🔄" },
-        { label: "Quản lý Trả sách", path: "/admin/returns", icon: "📦" },
-        { label: "Thống kê", path: "/statistics", icon: "📊" },
-        { label: "Danh sách đặt trước", path: "/reservations", icon: "📋" },
-        { label: "Đơn mua sách", path: "/orders", icon: "📦" },
-        { label: "Quản lý Hỗ trợ", path: "/support", icon: "💬" }
-      );
-    } else {
-      nav.push(
-        { label: "Sách đổi của tôi", path: "/my-swaps", icon: "📦" },
-        { label: "Sách đã mượn", path: "/borrows", icon: "📖" },
-        { label: "Yêu cầu trả sách", path: "/returns", icon: "📝" },
-        { label: "Đơn mua sách", path: "/orders", icon: "📦" },
-        { label: "Giỏ sách", path: "/cart", icon: "🛒" },
-        { label: "Liên hệ Admin", path: "/support", icon: "💬" }
-      );
-    }
+  if (!user) {
+    nav.push({ label: "Chợ đổi sách", path: "/swaps", icon: "♻️" });
+  } else if (canManage) {
+    nav.push(
+      { label: "Danh sách đặt trước", path: "/reservations", icon: "📋" },
+      { label: "Mượn trả", path: "/borrows", icon: "🔄" },
+      { label: "Quản lý Trả sách", path: "/admin/returns", icon: "📦" },
+      { label: "Đơn mua sách", path: "/orders", icon: "📦" },
+      { label: "Chợ đổi sách", path: "/swaps", icon: "♻️" },
+      { label: "Quản lý Đổi sách", path: "/admin/swaps", icon: "🔄" },
+      { label: "Thành viên", path: "/members", icon: "👥" },
+      { label: "Quản lý Hỗ trợ", path: "/support", icon: "💬" },
+      { label: "Thống kê", path: "/statistics", icon: "📊" }
+    );
+  } else {
+    nav.push(
+      { label: "Giỏ sách", path: "/cart", icon: "🛒" },
+      { label: "Sách đã mượn", path: "/borrows", icon: "📖" },
+      { label: "Yêu cầu trả sách", path: "/returns", icon: "📝" },
+      { label: "Đơn mua sách", path: "/orders", icon: "📦" },
+      { label: "Chợ đổi sách", path: "/swaps", icon: "♻️" },
+      { label: "Sách đổi của tôi", path: "/my-swaps", icon: "📦" },
+      { label: "Liên hệ Admin", path: "/support", icon: "💬" }
+    );
   }
 
   return (

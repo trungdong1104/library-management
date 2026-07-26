@@ -24,7 +24,7 @@ export default function Reservations() {
     <>
       <div className="section-header">
         <div>
-          <h2 className="section-title">Danh sách "Đặt gạch" (Reservations)</h2>
+          <h2 className="section-title">Danh sách đặt trước</h2>
           <p style={{ color: "var(--text-muted)", fontSize: 14 }}>
             Quản lý những người dùng đang xếp hàng chờ sách
           </p>

@@ -41,6 +41,16 @@ export default function Members() {
     }
   };
 
+  const handleRoleChange = async (id, newRole) => {
+    try {
+      await api.put(`/members/${id}/role`, { role: newRole });
+      setMessage({ type: "success", text: `Đã thay đổi quyền thành ${newRole === 'librarian' ? 'Thủ thư' : 'Thành viên'}.` });
+      fetchMembers();
+    } catch (err) {
+      setMessage({ type: "error", text: err.response?.data?.message || "Cập nhật quyền thất bại." });
+    }
+  };
+
   return (
     <>
       <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -73,6 +83,7 @@ export default function Members() {
               <tr>
                 <th>Họ tên</th>
                 <th>Email</th>
+                <th>Vai trò</th>
                 <th>Ngày tham gia</th>
                 <th>Thao tác</th>
               </tr>
@@ -83,9 +94,27 @@ export default function Members() {
                   <tr>
                     <td style={{ fontWeight: 500, color: "var(--text-main)" }}>{m.name}</td>
                     <td style={{ color: "var(--text-muted)" }}>{m.email}</td>
+                    <td style={{ textTransform: "capitalize" }}>
+                      {m.role === "librarian" ? (
+                        <span className="badge badge-warning">Thủ thư</span>
+                      ) : (
+                        <span className="badge badge-info">Thành viên</span>
+                      )}
+                    </td>
                     <td>{new Date(m.createdAt).toLocaleDateString("vi-VN")}</td>
                     <td>
                       <div style={{ display: "flex", gap: 8 }}>
+                        {user?.role === "admin" && (
+                          <select 
+                            value={m.role}
+                            onChange={(e) => handleRoleChange(m._id, e.target.value)}
+                            className="btn btn-sm"
+                            style={{ padding: "4px 8px", background: "var(--bg-hover)", border: "1px solid var(--border-light)", outline: "none", cursor: "pointer", borderRadius: "var(--radius-sm)" }}
+                          >
+                            <option value="member">Thành viên</option>
+                            <option value="librarian">Thủ thư</option>
+                          </select>
+                        )}
                         <button className="btn btn-ghost btn-sm" onClick={() => handleSelect(m._id)}>
                           {selected?.member._id === m._id ? "Ẩn" : "Chi tiết"}
                         </button>

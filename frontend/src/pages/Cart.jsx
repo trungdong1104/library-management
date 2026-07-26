@@ -46,23 +46,39 @@ export default function Cart() {
       setMessage({ type: "error", text: "Vui lòng nhập địa chỉ và số điện thoại giao hàng." });
       return;
     }
+
+    const borrowCount = cart?.items?.filter(item => item.action === 'borrow').length || 0;
+    const buyCount = cart?.items?.filter(item => item.action === 'buy').length || 0;
+
+    if (borrowCount > 0 && buyCount > 0) {
+      setMessage({ type: "error", text: "Bạn không thể mua và mượn cùng 1 lúc" });
+      return;
+    }
     
     try {
-      await cartService.confirmBorrow({
+      await cartService.checkoutCart({
         deliveryMethod,
         deliveryAddress,
         deliveryPhone,
         paymentMethod
       });
-      setMessage({ type: "success", text: "Đã tạo đơn mượn thành công!" });
+      setMessage({ type: "success", text: "Thanh toán thành công!" });
       setCart(null);
       setTimeout(() => {
-        navigate("/borrows");
+        if (buyCount > 0) {
+          navigate("/orders");
+        } else {
+          navigate("/borrows");
+        }
       }, 2000);
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi tạo đơn mượn." });
+      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi thanh toán." });
     }
   };
+
+  const borrowItems = cart?.items?.filter(item => item.action === 'borrow') || [];
+  const buyItems = cart?.items?.filter(item => item.action === 'buy') || [];
+  const totalBuyPrice = buyItems.reduce((total, item) => total + ((item.bookId.price || 0) * item.quantity), 0);
 
   if (loading) return <div>Đang tải giỏ hàng...</div>;
 
@@ -99,9 +115,17 @@ export default function Cart() {
                   )}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>{item.bookId.title}</h4>
+                  <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>
+                    {item.bookId.title}
+                    <span className="badge" style={{ marginLeft: 8, fontSize: 11, padding: "2px 6px", background: item.action === 'buy' ? "var(--warning-light)" : "var(--primary-light)", color: item.action === 'buy' ? "var(--warning)" : "var(--primary)" }}>
+                      {item.action === 'buy' ? 'Mua' : 'Mượn'}
+                    </span>
+                  </h4>
                   <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 8 }}>Tác giả: {item.bookId.author}</p>
-                  <p style={{ fontSize: 13, color: "var(--text-main)" }}>Số lượng: {item.quantity}</p>
+                  <p style={{ fontSize: 13, color: "var(--text-main)" }}>
+                    Số lượng: {item.quantity}
+                    {item.action === 'buy' && ` - Đơn giá: ${(item.bookId.price || 0).toLocaleString("vi-VN")}đ`}
+                  </p>
                 </div>
                 <div>
                   <button className="btn btn-danger btn-sm" onClick={() => handleRemove(item.bookId._id)}>Xóa</button>
@@ -112,7 +136,7 @@ export default function Cart() {
 
           {/* Cột form thông tin mượn */}
           <div style={{ flex: 1, background: "var(--bg-card)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)" }}>
-            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16 }}>Thông tin mượn</h3>
+            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16 }}>Thông tin thanh toán</h3>
             <form onSubmit={handleConfirm} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div className="field">
                 <label>Hình thức nhận sách</label>
@@ -153,12 +177,27 @@ export default function Cart() {
                     </select>
                   </div>
                   <div style={{ padding: 12, background: "var(--bg-body)", borderRadius: "var(--radius-sm)" }}>
-                    <p style={{ fontSize: 14, fontWeight: 500, margin: "0 0 8px 0" }}>Phí giao hàng: <span style={{ color: "var(--warning)" }}>30.000đ</span></p>
+                    <p style={{ fontSize: 14, fontWeight: 500, margin: "0 0 8px 0", display: "flex", justifyContent: "space-between" }}>
+                      <span>Phí giao hàng:</span> 
+                      <span style={{ color: "var(--warning)" }}>30.000đ</span>
+                    </p>
+                    {buyItems.length > 0 && (
+                      <p style={{ fontSize: 14, fontWeight: 500, margin: "0 0 8px 0", display: "flex", justifyContent: "space-between" }}>
+                        <span>Tiền sách:</span>
+                        <span style={{ color: "var(--warning)" }}>{totalBuyPrice.toLocaleString("vi-VN")}đ</span>
+                      </p>
+                    )}
+                    {buyItems.length > 0 && (
+                      <p style={{ fontSize: 16, fontWeight: 700, margin: "8px 0 0 0", paddingTop: 8, borderTop: "1px dashed var(--border-light)", display: "flex", justifyContent: "space-between" }}>
+                        <span>Tổng cộng:</span>
+                        <span style={{ color: "var(--warning)" }}>{(totalBuyPrice + 30000).toLocaleString("vi-VN")}đ</span>
+                      </p>
+                    )}
                   </div>
                 </>
               )}
 
-              <button type="submit" className="btn btn-primary" style={{ marginTop: 8, padding: 12 }}>Xác nhận mượn</button>
+              <button type="submit" className="btn btn-primary" style={{ marginTop: 8, padding: 12 }}>Thanh toán</button>
             </form>
           </div>
         </div>

@@ -4,7 +4,7 @@ import api from "../services/api";
 import CoverUpload from "../components/CoverUpload";
 import { BOOK_CATEGORIES } from "../utils/categories";
 
-const initial = { title: "", author: "", isbn: "", category: BOOK_CATEGORIES[0], description: "", totalCopies: 1, publishedYear: "", publisher: "", coverImage: "" };
+const initial = { title: "", author: "", isbn: "", category: BOOK_CATEGORIES[0], description: "", totalCopies: 1, publishedYear: "", publisher: "", coverImage: "", price: 0 };
 
 export default function AddBook() {
   const [form, setForm] = useState(initial);
@@ -14,7 +14,7 @@ export default function AddBook() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm({ ...form, [name]: name === "totalCopies" || name === "publishedYear" ? Number(value) : value });
+    setForm({ ...form, [name]: name === "totalCopies" || name === "publishedYear" || name === "price" ? Number(value) : value });
   };
 
   const handleSubmit = async (e) => {
@@ -54,7 +54,16 @@ export default function AddBook() {
                 </select>
               </div>
               <div className="field"><label>Số lượng bản sao *</label><input name="totalCopies" type="number" min={1} value={form.totalCopies} onChange={handleChange} required /></div>
-              <div className="field"><label>Năm xuất bản</label><input name="publishedYear" type="number" value={form.publishedYear} onChange={handleChange} /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+                <div className="field">
+                  <label>Giá bán (VNĐ) - Nhập 0 nếu không bán</label>
+                  <input name="price" type="number" min="0" value={form.price} onChange={handleChange} />
+                </div>
+                <div className="field">
+                  <label>Năm xuất bản</label>
+                  <input name="publishedYear" type="number" value={form.publishedYear} onChange={handleChange} />
+                </div>
+              </div>
               <div className="field field-full"><label>Nhà xuất bản</label><input name="publisher" value={form.publisher} onChange={handleChange} /></div>
               <div className="field field-full"><label>Mô tả</label><textarea name="description" rows={3} value={form.description} onChange={handleChange} /></div>
             </div>

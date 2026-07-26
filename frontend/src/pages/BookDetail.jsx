@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { getCoverUrl } from "../utils/imageHelper";
+import cartService from "../services/cartService";
 
 export default function BookDetail() {
   const { id } = useParams();
@@ -64,19 +65,12 @@ export default function BookDetail() {
   const submitBuy = async (e) => {
     e.preventDefault();
     setMessage(null);
-    if (!deliveryAddress) {
-      return setMessage({ type: "error", text: "Vui lòng nhập địa chỉ giao hàng." });
-    }
-    if (!deliveryPhone) {
-      return setMessage({ type: "error", text: "Vui lòng nhập số điện thoại giao hàng." });
-    }
     try {
-      await api.post("/orders", { bookId: id, quantity: buyQuantity, deliveryAddress, deliveryPhone });
-      setMessage({ type: "success", text: "Đặt mua thành công! Bạn có thể theo dõi trong mục Đơn hàng." });
+      await cartService.addToCart(id, buyQuantity, 'buy');
+      setMessage({ type: "success", text: "Đã thêm sách vào giỏ (Mua)! Bạn có thể kiểm tra Giỏ sách." });
       setShowBuyModal(false);
-      fetchData();
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Mua sách thất bại." });
+      setMessage({ type: "error", text: err.response?.data?.message || "Không thể thêm vào giỏ." });
     }
   };
 
@@ -115,6 +109,20 @@ export default function BookDetail() {
       setMessage({ type: "success", text: "Đặt gạch thành công! Bạn sẽ nhận được thông báo khi sách có sẵn." });
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Không thể đặt sách lúc này." });
+    }
+  };
+
+  const handleAddToCart = async () => {
+    if (!user) {
+      alert("Bạn cần đăng nhập để thêm vào giỏ!");
+      navigate("/login");
+      return;
+    }
+    try {
+      await cartService.addToCart(id, 1);
+      setMessage({ type: "success", text: "Đã thêm sách vào giỏ!" });
+    } catch (err) {
+      setMessage({ type: "error", text: err.response?.data?.message || "Không thể thêm vào giỏ." });
     }
   };
 
@@ -176,18 +184,15 @@ export default function BookDetail() {
 
             {!canManage && available && (
               <div style={{ display: "flex", gap: 12 }}>
-                <button className="btn btn-primary" onClick={() => {
-                  if (!user) { alert("Bạn cần đăng nhập để mượn sách!"); navigate("/login"); return; }
-                  setShowBorrowModal(true)
-                }} style={{ padding: "12px 24px" }}>
-                  Mượn sách
+                <button className="btn btn-primary" onClick={handleAddToCart} style={{ padding: "12px 24px" }}>
+                  Thêm vào giỏ
                 </button>
                 {book.price > 0 && (
                   <button className="btn btn-warning" onClick={() => {
-                    if (!user) { alert("Bạn cần đăng nhập để mua sách!"); navigate("/login"); return; }
+                    if (!user) { alert("Bạn cần đăng nhập để thêm vào giỏ!"); navigate("/login"); return; }
                     setShowBuyModal(true)
                   }} style={{ padding: "12px 24px", background: "var(--warning)", color: "#fff", border: "none" }}>
-                    Mua ({book.price.toLocaleString("vi-VN")}đ)
+                    Thêm vào giỏ (Mua)
                   </button>
                 )}
               </div>
@@ -214,8 +219,6 @@ export default function BookDetail() {
             {[
               { label: "Nhà xuất bản", value: book.publisher || "—" },
               { label: "Năm xuất bản", value: book.publishedYear || "—" },
-              { label: "Mã ISBN", value: book.isbn || "—" },
-              { label: "Tổng số bản", value: `${book.totalCopies} bản` },
             ].map((item) => (
               <div key={item.label} style={{ display: "flex", justifyContent: "space-between", paddingBottom: 12, borderBottom: "1px solid var(--border-light)" }}>
                 <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{item.label}</span>
@@ -368,28 +371,20 @@ export default function BookDetail() {
       {showBuyModal && (
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
           <div style={{ background: "var(--bg-card)", padding: 24, borderRadius: "var(--radius-lg)", width: "100%", maxWidth: 500 }}>
-            <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>Đặt mua sách</h3>
+            <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>Thêm vào giỏ (Mua)</h3>
             <p style={{ marginBottom: 20 }}>Sách: <strong>{book.title}</strong></p>
             <form onSubmit={submitBuy}>
               <div className="field">
-                <label>Số lượng</label>
+                <label>Số lượng muốn mua</label>
                 <input type="number" min={1} max={book.availableCopies} value={buyQuantity} onChange={(e) => setBuyQuantity(parseInt(e.target.value))} required />
               </div>
-              <div className="field">
-                <label>Số điện thoại người nhận</label>
-                <input type="text" value={deliveryPhone} onChange={(e) => setDeliveryPhone(e.target.value)} required placeholder="Nhập số điện thoại..." />
-              </div>
-              <div className="field">
-                <label>Địa chỉ giao hàng (Thanh toán khi nhận hàng)</label>
-                <textarea rows={3} value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} required placeholder="Số nhà, đường, phường, quận..." />
-              </div>
               <div style={{ padding: "16px", background: "var(--bg-body)", borderRadius: "var(--radius-md)", marginBottom: 24, display: "flex", justifyContent: "space-between" }}>
-                <span style={{ fontWeight: 600 }}>Tổng tiền thanh toán:</span>
+                <span style={{ fontWeight: 600 }}>Tạm tính:</span>
                 <span style={{ fontWeight: 700, color: "var(--warning)", fontSize: 18 }}>{(book.price * buyQuantity).toLocaleString("vi-VN")}đ</span>
               </div>
               <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowBuyModal(false)}>Hủy</button>
-                <button type="submit" className="btn btn-warning" style={{ background: "var(--warning)", color: "#fff", border: "none" }}>Đặt hàng</button>
+                <button type="submit" className="btn btn-warning" style={{ background: "var(--warning)", color: "#fff", border: "none" }}>Thêm vào giỏ</button>
               </div>
             </form>
           </div>

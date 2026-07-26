@@ -5,8 +5,8 @@ const getCart = async () => {
   return response.data;
 };
 
-const addToCart = async (bookId, quantity = 1) => {
-  const response = await api.post("/cart/add", { bookId, quantity });
+const addToCart = async (bookId, quantity = 1, action = 'borrow') => {
+  const response = await api.post("/cart/add", { bookId, quantity, action });
   return response.data;
 };
 
@@ -15,8 +15,8 @@ const removeFromCart = async (bookId) => {
   return response.data;
 };
 
-const confirmBorrow = async (borrowData) => {
-  const response = await api.post("/borrows/confirm", borrowData);
+const checkoutCart = async (checkoutData) => {
+  const response = await api.post("/cart/checkout", checkoutData);
   return response.data;
 };
 
@@ -24,7 +24,7 @@ const cartService = {
   getCart,
   addToCart,
   removeFromCart,
-  confirmBorrow
+  checkoutCart
 };
 
 export default cartService;
