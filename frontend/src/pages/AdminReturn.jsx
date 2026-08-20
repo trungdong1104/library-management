@@ -45,6 +45,7 @@ export default function AdminReturn() {
         await returnService.updatePaymentStatus(id);
         setMessage({ type: "success", text: "Đã cập nhật trạng thái thanh toán!" });
       }
+      window.dispatchEvent(new Event("refreshAdminBadges"));
       fetchRequests();
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Thao tác thất bại." });

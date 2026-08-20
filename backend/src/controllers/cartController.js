@@ -33,7 +33,12 @@ export const addToCart = async (req, res) => {
 
     const itemIndex = cart.items.findIndex((item) => item.bookId.toString() === bookId && item.action === action);
     if (itemIndex > -1) {
-      return res.status(400).json({ message: "Sách này đã có trong giỏ hàng với chức năng tương tự" });
+      cart.items[itemIndex].quantity += quantity;
+      book.availableCopies -= quantity;
+      if (action === 'buy') {
+        book.totalCopies -= quantity;
+      }
+      await book.save();
     } else {
       cart.items.push({ bookId, quantity, action });
       // Trừ số lượng sách ngay khi thêm vào giỏ hàng
@@ -113,6 +118,11 @@ export const checkoutCart = async (req, res) => {
     const estimatedDeliveryDate = new Date();
     estimatedDeliveryDate.setDate(estimatedDeliveryDate.getDate() + 2);
     
+    let createdOrder = null;
+    let createdBorrow = null;
+    let amountToPay = 0;
+    const orderCode = Number(String(Date.now()).slice(-6)); // Tạo mã đơn 6 số cho dễ nhìn
+
     // Process Borrow Items
     if (borrowItems.length > 0) {
       const trackingTimeline = [];
@@ -120,16 +130,18 @@ export const checkoutCart = async (req, res) => {
       if (deliveryMethod === "delivery") {
         shippingFee = 30000;
         const paymentMsg = paymentMethod === 'cod' ? 'Thanh toán tiền mặt khi nhận hàng (COD)' : 
-                           paymentMethod === 'momo' ? 'Đã thanh toán qua Ví Momo' : 'Đã thanh toán qua Chuyển khoản';
+                           paymentMethod === 'momo' ? 'Sẽ thanh toán qua Ví MoMo' : 'Sẽ thanh toán qua Chuyển khoản';
         trackingTimeline.push({
           status: "pending",
-          message: `Đơn đặt mượn đã được hệ thống tiếp nhận. Phương thức: ${paymentMsg}. Chờ thủ thư chuẩn bị sách.`,
+          message: `Đơn đặt mượn đã được hệ thống tiếp nhận. Phương thức: ${paymentMsg}. Chờ xác nhận.`,
         });
       }
       const dueDate = new Date();
       dueDate.setDate(dueDate.getDate() + 14);
 
-      await Borrow.create({
+      amountToPay += shippingFee;
+
+      createdBorrow = await Borrow.create({
         userId: req.user.id,
         books: borrowItems.map(item => ({ bookId: item.bookId._id, quantity: item.quantity })),
         dueDate,
@@ -139,24 +151,35 @@ export const checkoutCart = async (req, res) => {
         estimatedDeliveryDate: deliveryMethod === "delivery" ? estimatedDeliveryDate : null,
         trackingTimeline,
         shippingFee,
-        paymentMethod: paymentMethod || 'cod'
+        paymentMethod: paymentMethod || 'cod',
+        paymentStatus: 'pending',
+        orderCode
       });
     }
 
     // Process Buy Items
     if (buyItems.length > 0) {
-      for (const item of buyItems) {
-        const bookPrice = item.bookId.price || 0;
-        await Order.create({
-          userId: req.user.id,
-          bookId: item.bookId._id,
-          quantity: item.quantity,
-          totalPrice: bookPrice * item.quantity,
-          deliveryAddress: finalAddress,
-          deliveryPhone: deliveryPhone || '',
-          paymentMethod: paymentMethod || 'cod'
-        });
-      }
+      const itemsToOrder = buyItems.map(item => ({
+        bookId: item.bookId._id,
+        quantity: item.quantity
+      }));
+      
+      const totalPrice = buyItems.reduce((sum, item) => sum + (item.bookId.price || 0) * item.quantity, 0);
+      let shippingFee = deliveryMethod === "delivery" ? 30000 : 0;
+      
+      // Nếu có cả mượn và mua thì chỉ tính ship 1 lần (ở trên đã tính thì mua ko tính, nhưng logic hiện tại cấm mượn và mua cùng lúc nên ko sao)
+      amountToPay += (totalPrice + shippingFee);
+
+      createdOrder = await Order.create({
+        userId: req.user.id,
+        items: itemsToOrder,
+        totalPrice,
+        deliveryAddress: finalAddress,
+        deliveryPhone: deliveryPhone || '',
+        paymentMethod: paymentMethod || 'cod',
+        paymentStatus: 'pending',
+        orderCode
+      });
     }
 
     // Clear cart

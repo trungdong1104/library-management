@@ -29,9 +29,7 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (data) => {
     const res = await api.post("/auth/register", data);
-    localStorage.setItem("token", res.data.token);
-    setUser(res.data.user);
-    return res.data.user;
+    return res.data;
   };
 
   const logout = () => {

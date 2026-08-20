@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import ReturnFormModal from "../components/ReturnFormModal";
+import socket from "../services/socket";
 
 const STATUS = {
   returned: { label: "Đã trả", cls: "badge-ok" },
@@ -27,7 +28,15 @@ export default function Borrows() {
     }
   };
 
-  useEffect(() => { fetchBorrows(); }, []);
+  useEffect(() => { 
+    fetchBorrows(); 
+
+    socket.on("borrows_updated", fetchBorrows);
+    
+    return () => {
+      socket.off("borrows_updated", fetchBorrows);
+    };
+  }, []);
 
   const isOverdue = (b) => b.status === "borrowed" && new Date(b.dueDate) < new Date();
 
@@ -72,6 +81,7 @@ export default function Borrows() {
     try {
       await api.put(`/borrows/${id}/delivery-status`, { deliveryStatus });
       setMessage({ type: "success", text: "Đã cập nhật trạng thái giao hàng." });
+      window.dispatchEvent(new Event("refreshAdminBadges"));
       fetchBorrows();
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Lỗi cập nhật giao hàng." });
@@ -82,6 +92,7 @@ export default function Borrows() {
     try {
       await api.put(`/borrows/${id}/delivery-status`, { paymentStatus });
       setMessage({ type: "success", text: "Đã cập nhật trạng thái thanh toán." });
+      window.dispatchEvent(new Event("refreshAdminBadges"));
       fetchBorrows();
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Lỗi cập nhật thanh toán." });
@@ -91,6 +102,7 @@ export default function Borrows() {
   const handleReturnSuccess = (msg) => {
     setMessage({ type: "success", text: msg });
     setReturnModal({ isOpen: false, borrow: null });
+    window.dispatchEvent(new Event("refreshAdminBadges"));
     fetchBorrows();
   };
 
@@ -162,7 +174,7 @@ export default function Borrows() {
                         {!canManage && b.status !== "returned" && (
                           <button 
                             className="btn btn-sm btn-warning" 
-                            style={{ fontSize: 11, padding: "4px 8px", color: "#fff", border: "none" }} 
+                            style={{ fontSize: 11, padding: "4px 8px", background: "var(--warning)", color: "#fff", border: "none" }} 
                             onClick={() => setReturnModal({ isOpen: true, borrow: b })}
                           >
                             📦 Yêu cầu trả sách

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import socket from "../services/socket";
 
 export default function Support() {
   const { user } = useAuth();
@@ -11,6 +12,8 @@ export default function Support() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [users, setUsers] = useState([]);
+  const [selectedUserId, setSelectedUserId] = useState("");
   const [replyText, setReplyText] = useState({});
 
   const fetchTickets = async () => {
@@ -25,26 +28,36 @@ export default function Support() {
   useEffect(() => {
     fetchTickets();
     
-    // Polling: Tự động tải lại tin nhắn mỗi 3 giây để mô phỏng Real-time
-    const intervalId = setInterval(() => {
-      fetchTickets();
-    }, 3000);
+    if (isAdmin) {
+      api.get("/members").then(res => setUsers(res.data)).catch(console.error);
+    }
     
-    return () => clearInterval(intervalId);
-  }, []);
+    socket.on("tickets_updated", fetchTickets);
+
+    return () => {
+      socket.off("tickets_updated", fetchTickets);
+    };
+  }, [isAdmin]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
     try {
-      await api.post("/tickets", { subject, message });
-      setSuccess("Gửi yêu cầu thành công!");
+      if (isAdmin) {
+        if (!selectedUserId) return setError("Vui lòng chọn người dùng.");
+        await api.post("/tickets/admin", { userId: selectedUserId, subject, message });
+        setSuccess("Đã gửi tin nhắn cho người dùng!");
+        setSelectedUserId("");
+      } else {
+        await api.post("/tickets", { subject, message });
+        setSuccess("Gửi yêu cầu thành công!");
+      }
       setSubject("");
       setMessage("");
       fetchTickets();
     } catch (err) {
-      setError(err.response?.data?.message || "Lỗi khi gửi yêu cầu.");
+      setError(err.response?.data?.message || "Lỗi khi gửi yêu cầu/tin nhắn.");
     }
   };
 
@@ -54,6 +67,7 @@ export default function Support() {
     try {
       await api.put(`/tickets/${id}/reply`, { replyMessage: text });
       setReplyText({ ...replyText, [id]: "" });
+      window.dispatchEvent(new Event("refreshAdminBadges"));
       fetchTickets();
     } catch (err) {
       console.error(err);
@@ -64,9 +78,22 @@ export default function Support() {
     try {
       const newStatus = currentStatus === "open" ? "resolved" : "open";
       await api.put(`/tickets/${id}/status`, { status: newStatus });
+      window.dispatchEvent(new Event("refreshAdminBadges"));
       fetchTickets();
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Bạn có chắc muốn xóa cuộc nói chuyện này không?")) return;
+    try {
+      await api.delete(`/tickets/${id}`);
+      window.dispatchEvent(new Event("refreshAdminBadges"));
+      fetchTickets();
+    } catch (err) {
+      console.error("Lỗi xóa ticket:", err);
+      alert("Xóa thất bại");
     }
   };
 
@@ -81,24 +108,33 @@ export default function Support() {
         </div>
       </div>
 
-      {!isAdmin && (
-        <div className="form-card" style={{ marginBottom: 40 }}>
-          <p className="form-section-title">Gửi yêu cầu mới</p>
-          <form onSubmit={handleSubmit}>
+      <div className="form-card" style={{ marginBottom: 40 }}>
+        <p className="form-section-title">{isAdmin ? "Gửi tin nhắn mới cho người dùng" : "Gửi yêu cầu mới"}</p>
+        <form onSubmit={handleSubmit}>
+          {isAdmin && (
             <div className="field">
-              <label>Chủ đề</label>
-              <input value={subject} onChange={(e) => setSubject(e.target.value)} required placeholder="Ví dụ: Xin gia hạn sách..." />
+              <label>Gửi đến người dùng</label>
+              <select value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)} required>
+                <option value="">-- Chọn người dùng --</option>
+                {users.map(u => (
+                  <option key={u._id} value={u._id}>{u.name} ({u.email})</option>
+                ))}
+              </select>
             </div>
-            <div className="field">
-              <label>Nội dung</label>
-              <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} required placeholder="Mô tả chi tiết yêu cầu của bạn..." />
-            </div>
-            {error && <div className="alert alert-error">{error}</div>}
-            {success && <div className="alert alert-success">{success}</div>}
-            <button type="submit" className="btn btn-primary" style={{ marginTop: 16 }}>Gửi yêu cầu</button>
-          </form>
-        </div>
-      )}
+          )}
+          <div className="field">
+            <label>Chủ đề</label>
+            <input value={subject} onChange={(e) => setSubject(e.target.value)} required placeholder={isAdmin ? "Ví dụ: Nhắc nhở trả sách..." : "Ví dụ: Xin gia hạn sách..."} />
+          </div>
+          <div className="field">
+            <label>Nội dung</label>
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} required placeholder={isAdmin ? "Nội dung tin nhắn..." : "Mô tả chi tiết yêu cầu của bạn..."} />
+          </div>
+          {error && <div className="alert alert-error">{error}</div>}
+          {success && <div className="alert alert-success">{success}</div>}
+          <button type="submit" className="btn btn-primary" style={{ marginTop: 16 }}>{isAdmin ? "Gửi tin nhắn" : "Gửi yêu cầu"}</button>
+        </form>
+      </div>
 
       <div>
         <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16, color: "var(--text-main)" }}>
@@ -129,13 +165,22 @@ export default function Support() {
                       {t.status === "resolved" ? "Đã giải quyết" : "Đang mở"}
                     </span>
                     {isAdmin && (
-                      <button 
-                        className="btn btn-ghost btn-sm" 
-                        style={{ border: "1px solid var(--border-light)" }}
-                        onClick={() => handleToggleStatus(t._id, t.status)}
-                      >
-                        {t.status === "resolved" ? "Mở lại" : "Đóng Ticket"}
-                      </button>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button 
+                          className="btn btn-ghost btn-sm" 
+                          style={{ border: "1px solid var(--border-light)" }}
+                          onClick={() => handleToggleStatus(t._id, t.status)}
+                        >
+                          {t.status === "resolved" ? "Mở lại" : "Đóng Ticket"}
+                        </button>
+                        <button 
+                          className="btn btn-sm btn-danger" 
+                          style={{ background: "var(--danger-light)", color: "var(--danger)", border: "none" }}
+                          onClick={() => handleDelete(t._id)}
+                        >
+                          Xóa
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -143,8 +188,18 @@ export default function Support() {
                 {/* Luồng chat (Chat thread) */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 16 }}>
                   {/* Tin nhắn gốc */}
-                  <div style={{ background: "var(--bg-body)", padding: 12, borderRadius: "var(--radius-md)", color: "var(--text-main)" }}>
-                    <p style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600, marginBottom: 4 }}>Người dùng:</p>
+                  <div style={{ 
+                    background: t.createdByAdmin ? "var(--primary-light)" : "var(--bg-body)", 
+                    padding: 12, 
+                    borderRadius: "var(--radius-md)", 
+                    borderLeft: t.createdByAdmin ? "4px solid var(--primary)" : "none",
+                    color: "var(--text-main)",
+                    alignSelf: t.createdByAdmin ? "flex-end" : "flex-start",
+                    maxWidth: "90%"
+                  }}>
+                    <p style={{ fontSize: 12, color: t.createdByAdmin ? "var(--primary)" : "var(--text-muted)", fontWeight: 600, marginBottom: 4 }}>
+                      {t.createdByAdmin ? "Admin:" : "Người dùng:"}
+                    </p>
                     {t.message}
                   </div>
 

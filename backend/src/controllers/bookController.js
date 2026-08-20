@@ -2,11 +2,12 @@ import Book from "../models/Book.js";
 
 export const getBooks = async (req, res) => {
   try {
-    const { search, category, publisher, minRating } = req.query;
+    const { search, category, publisher, minRating, isFlashSale } = req.query;
     const filter = {};
     if (category) filter.category = category;
     if (publisher) filter.publisher = { $regex: publisher, $options: "i" };
     if (minRating) filter.averageRating = { $gte: Number(minRating) };
+    if (isFlashSale === 'true') filter.isFlashSale = true;
     
     if (search) {
       filter.$or = [
@@ -57,6 +58,10 @@ export const createBook = async (req, res) => {
       ...data,
       availableCopies: data.totalCopies,
     });
+    
+    const io = req.app.get("io");
+    if (io) io.emit("books_updated");
+
     res.status(201).json(book);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -88,6 +93,9 @@ export const updateBook = async (req, res) => {
       runValidators: true,
     });
     
+    const io = req.app.get("io");
+    if (io) io.emit("books_updated");
+    
     res.json(book);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -98,7 +106,11 @@ export const deleteBook = async (req, res) => {
   try {
     const book = await Book.findByIdAndDelete(req.params.id);
     if (!book) return res.status(404).json({ message: "Book not found" });
-    res.json({ message: "Book deleted" });
+
+    const io = req.app.get("io");
+    if (io) io.emit("books_updated");
+
+    res.json({ message: "Book removed" });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

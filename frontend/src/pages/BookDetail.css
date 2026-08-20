@@ -1,0 +1,315 @@
+.book-detail-page {
+  font-family: 'Inter', sans-serif;
+  color: #333;
+}
+
+.breadcrumb {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.breadcrumb span {
+  margin: 0 4px;
+}
+
+.breadcrumb a {
+  color: #555;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.breadcrumb a:hover {
+  color: #c92127;
+}
+
+.book-detail-container {
+  display: flex;
+  gap: 32px;
+  background: transparent;
+}
+
+/* Left Column */
+.bd-left-col {
+  flex: 0 0 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bd-image-wrapper {
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.bd-main-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.bd-thumbnails {
+  display: flex;
+  gap: 12px;
+}
+
+.bd-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #eee;
+  cursor: pointer;
+  position: relative;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bd-thumb.active {
+  border: 2px solid #c92127;
+}
+
+.bd-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bd-thumb-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.bd-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.bd-btn-cart {
+  flex: 1;
+  background: white;
+  color: #c92127;
+  border: 1px solid #c92127;
+  border-radius: 4px;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.bd-btn-cart:hover {
+  background: #fff5f5;
+}
+
+.bd-btn-buy {
+  flex: 1;
+  background: #c92127;
+  color: white;
+  border: 1px solid #c92127;
+  border-radius: 4px;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.bd-btn-buy:hover {
+  background: #b01b22;
+}
+
+/* Right Column */
+.bd-right-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bd-card {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.bd-title {
+  font-size: 28px;
+  font-weight: 500;
+  margin: 0 0 16px 0;
+  color: #333;
+}
+
+.bd-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  font-size: 14px;
+}
+
+.bd-meta-item {
+  color: #777;
+}
+
+.bd-meta-item span {
+  color: #333;
+  font-weight: 500;
+}
+
+.bd-meta-item a {
+  color: #2489f4;
+  text-decoration: none;
+}
+
+.bd-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+
+.bd-stars {
+  color: #f5a623;
+  font-size: 18px;
+}
+
+.bd-rating-text {
+  color: #f5a623;
+}
+
+.bd-price-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.bd-price {
+  font-size: 32px;
+  font-weight: 700;
+  color: #c92127;
+}
+
+.bd-promo-text {
+  font-size: 13px;
+  color: #c92127;
+  margin-bottom: 20px;
+}
+
+.bd-stock-alert {
+  background: #f0f8ff;
+  border: 1px solid #d6eaff;
+  color: #0056b3;
+  padding: 12px 16px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.bd-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bd-shipping-info {
+  font-size: 14px;
+  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bd-shipping-info a {
+  color: #2489f4;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.bd-coupon-list {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.bd-coupon {
+  border: 1px solid #2489f4;
+  color: #2489f4;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bd-qty-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bd-qty-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bd-qty-btn {
+  width: 32px;
+  height: 32px;
+  background: white;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: #777;
+}
+
+.bd-qty-btn:hover {
+  background: #f9f9f9;
+}
+
+.bd-qty-input {
+  width: 48px;
+  height: 32px;
+  border: none;
+  border-left: 1px solid #ddd;
+  border-right: 1px solid #ddd;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Modals & other existing classes ... (to be added or kept from current styles) */

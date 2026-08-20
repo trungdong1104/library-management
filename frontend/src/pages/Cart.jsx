@@ -11,6 +11,7 @@ export default function Cart() {
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryPhone, setDeliveryPhone] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cod");
+  const [showQRModal, setShowQRModal] = useState(false);
   
   const navigate = useNavigate();
 
@@ -55,15 +56,27 @@ export default function Cart() {
       return;
     }
     
+    // Nếu chọn bank hoặc momo thì mở modal QR trước thay vì gọi API ngay
+    if ((paymentMethod === 'bank' || paymentMethod === 'momo') && !showQRModal) {
+      setShowQRModal(true);
+      return;
+    }
+
+    await processCheckout(borrowCount, buyCount);
+  };
+
+  const processCheckout = async (borrowCount, buyCount) => {
     try {
-      await cartService.checkoutCart({
+      const response = await cartService.checkoutCart({
         deliveryMethod,
         deliveryAddress,
         deliveryPhone,
         paymentMethod
       });
-      setMessage({ type: "success", text: "Thanh toán thành công!" });
+      
+      setMessage({ type: "success", text: response?.message || "Thanh toán thành công!" });
       setCart(null);
+      setShowQRModal(false);
       setTimeout(() => {
         if (buyCount > 0) {
           navigate("/orders");
@@ -199,6 +212,44 @@ export default function Cart() {
 
               <button type="submit" className="btn btn-primary" style={{ marginTop: 8, padding: 12 }}>Thanh toán</button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* QR Code Modal */}
+      {showQRModal && (
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+          <div style={{ background: "var(--bg-card)", padding: 32, borderRadius: "var(--radius-lg)", maxWidth: 400, width: "100%", textAlign: "center" }}>
+            <h3 style={{ marginBottom: 16 }}>Thanh toán qua {paymentMethod === 'momo' ? 'Ví MoMo' : 'Chuyển khoản'}</h3>
+            
+            <div style={{ background: "#fff", padding: 16, borderRadius: 8, display: "inline-block", marginBottom: 16 }}>
+              {/* Đây là ảnh QR tĩnh, bạn có thể thay thế bằng link ảnh thực tế */}
+              <img 
+                src={paymentMethod === 'momo' ? "https://upload.wikimedia.org/wikipedia/commons/d/d0/QR_code_for_mobile_English_Wikipedia.svg" : "https://upload.wikimedia.org/wikipedia/commons/d/d0/QR_code_for_mobile_English_Wikipedia.svg"} 
+                alt="QR Code" 
+                style={{ width: 200, height: 200 }} 
+              />
+            </div>
+            
+            <p style={{ marginBottom: 8 }}>Tổng tiền: <strong style={{ color: "var(--warning)" }}>{(totalBuyPrice + (deliveryMethod === 'delivery' ? 30000 : 0)).toLocaleString("vi-VN")}đ</strong></p>
+            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 24 }}>Vui lòng quét mã QR ở trên để thanh toán. Đơn hàng sẽ được Admin xử lý sau khi xác nhận tiền đã vào tài khoản.</p>
+            
+            <div style={{ display: "flex", gap: 16 }}>
+              <button 
+                className="btn" 
+                style={{ flex: 1, background: "var(--bg-hover)" }} 
+                onClick={() => setShowQRModal(false)}
+              >
+                Hủy bỏ
+              </button>
+              <button 
+                className="btn btn-primary" 
+                style={{ flex: 1 }} 
+                onClick={() => processCheckout(buyItems.length > 0 ? 0 : 1, buyItems.length)}
+              >
+                Tôi đã chuyển khoản
+              </button>
+            </div>
           </div>
         </div>
       )}

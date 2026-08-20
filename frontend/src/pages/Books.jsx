@@ -6,6 +6,10 @@ import { useAuth } from "../context/AuthContext";
 import { Html5QrcodeScanner } from "html5-qrcode";
 import { getCoverUrl } from "../utils/imageHelper";
 import { BOOK_CATEGORIES } from "../utils/categories";
+import FlashSale from "../components/FlashSale";
+import BestSellers from "../components/BestSellers";
+import LimitedEdition from "../components/LimitedEdition";
+import socket from "../services/socket";
 
 export default function Books() {
   const [books, setBooks] = useState([]);
@@ -43,12 +47,24 @@ export default function Books() {
         // Fallback if backend hasn't restarted yet
         setBooks(res.data);
       }
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error(err);
     }
   };
+  useEffect(() => { 
+    fetchBooks(search, category, publisher, minRating, sort, currentPage); 
 
-  useEffect(() => { fetchBooks("", "", "", "", "newest", 1); }, []);
+    const onBooksUpdated = () => {
+      fetchBooks(search, category, publisher, minRating, sort, currentPage);
+    };
+
+    socket.on("books_updated", onBooksUpdated);
+
+    return () => {
+      socket.off("books_updated", onBooksUpdated);
+    };
+  }, [search, category, publisher, minRating, sort, currentPage]);
 
   const handleSearch = (e) => { e.preventDefault(); fetchBooks(search, category, publisher, minRating, sort); };
 
@@ -76,16 +92,16 @@ export default function Books() {
     };
   }, [showScanner]);
 
-  const handleAddToCart = async (bookId) => {
+  const handleAddToCart = async (bookId, action = 'borrow') => {
     if (!user) {
-      alert("Bạn cần đăng nhập để thêm sách vào giỏ!");
+      alert("Bạn cần đăng nhập để thực hiện chức năng này!");
       navigate("/login");
       return;
     }
     setMessage(null);
     try {
-      await cartService.addToCart(bookId, 1);
-      setMessage({ type: "success", text: "Thêm vào giỏ thành công! Vào Giỏ sách để hoàn tất." });
+      await cartService.addToCart(bookId, 1, action);
+      setMessage({ type: "success", text: action === 'buy' ? "Đã thêm vào giỏ (Mua) thành công!" : "Đã thêm vào giỏ (Mượn) thành công!" });
       // Cập nhật giao diện ngay lập tức mà không cần tải lại trang
       setBooks(books.map(b => b._id === bookId ? { ...b, availableCopies: b.availableCopies - 1 } : b));
     } catch (err) {
@@ -106,21 +122,58 @@ export default function Books() {
 
   return (
     <>
-      <div className="hero-banner">
-        <h1 className="hero-title">Xin chào, {user?.name || "bạn"}!</h1>
-        <p className="hero-subtitle">
-          "Một cuốn sách hay thực sự hay sẽ dạy tôi nhiều điều hơn là chỉ đọc nó. 
-          Tôi phải nhanh chóng đặt nó xuống, và bắt đầu sống theo những gì nó gợi ý." - Henry David Thoreau
-        </p>
-      </div>
+      {!canManage && (
+        <div className="banner-system">
+          <div className="banner-top-row">
+            <div className="banner-main">
+              {/* Thêm link ảnh chính của bạn vào src bên dưới */}
+              <img src="/images/main_banner.png" alt="Main Banner" />
+            </div>
+            <div className="banner-side">
+              <div className="banner-side-item">
+                {/* Thêm link ảnh phụ 1 vào src bên dưới */}
+                <img src="/images/side_banner_1.png" alt="Side Banner 1" />
+              </div>
+              <div className="banner-side-item">
+                {/* Thêm link ảnh phụ 2 vào src bên dưới */}
+                <img src="/images/side_banner_2.png" alt="Side Banner 2" />
+              </div>
+            </div>
+          </div>
+          <div className="banner-bottom-row">
+            <div className="banner-bottom-item">
+              {/* Thêm link ảnh nhỏ 1 vào src bên dưới */}
+              <img src="/images/promo_banner_1.png" alt="Promo 1" />
+            </div>
+            <div className="banner-bottom-item">
+              {/* Thêm link ảnh nhỏ 2 vào src bên dưới */}
+              <img src="/images/promo_banner_2.png" alt="Promo 2" />
+            </div>
+            <div className="banner-bottom-item">
+              {/* Thêm link ảnh nhỏ 3 vào src bên dưới */}
+              <img src="/images/promo_banner_3.png" alt="Promo 3" />
+            </div>
+            <div className="banner-bottom-item">
+              {/* Thêm link ảnh nhỏ 4 vào src bên dưới */}
+              <img src="/images/promo_banner_4.png" alt="Promo 4" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!canManage && <FlashSale />}
+      
+      {!canManage && <LimitedEdition />}
+
+      {!canManage && <BestSellers />}
 
       <div className="section-header">
         <div>
           <h2 className="section-title">Khám phá Thư viện</h2>
           <p style={{ color: "var(--text-muted)", fontSize: 14 }}>{books.length} đầu sách đang chờ đón bạn</p>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-end" }}>
-          <div style={{ display: "flex", gap: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-end", maxWidth: "100%" }}>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "flex-end", width: "100%" }}>
             <form className="search-bar" onSubmit={(e) => { e.preventDefault(); fetchBooks(search, category, publisher, minRating, sort, 1); }}>
               <select 
                 value={category} 
@@ -225,13 +278,14 @@ export default function Books() {
       ) : (
         <>
           {canManage ? (
-            <div style={{ background: "var(--bg-card)", borderRadius: "var(--radius-lg)", overflow: "hidden", border: "1px solid var(--border-light)", boxShadow: "var(--shadow-sm)" }}>
+            <div style={{ background: "var(--bg-card)", borderRadius: "var(--radius-lg)", overflowX: "auto", border: "1px solid var(--border-light)", boxShadow: "var(--shadow-sm)" }}>
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ background: "var(--bg-hover)", textAlign: "left", fontSize: 12, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>
                     <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Bìa</th>
                     <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Tựa sách</th>
                     <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Tác giả</th>
+                    <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Giá</th>
                     <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Thể loại</th>
                     <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)" }}>Tồn kho</th>
                     <th style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-light)", textAlign: "right" }}>Hành động</th>
@@ -251,6 +305,7 @@ export default function Books() {
                         <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{book.title}</div>
                       </td>
                       <td style={{ padding: "6px 12px", color: "var(--text-muted)", fontSize: 13 }}>{book.author}</td>
+                      <td style={{ padding: "6px 12px", fontWeight: 600, color: "var(--danger)" }}>{book.price ? `${book.price.toLocaleString("vi-VN")} ₫` : "—"}</td>
                       <td style={{ padding: "6px 12px" }}><span className="badge badge-ok" style={{ fontSize: 10, padding: "2px 6px", background: "var(--primary-light)", color: "var(--primary)" }}>{book.category}</span></td>
                       <td style={{ padding: "6px 12px" }}>
                         <span className={`badge ${book.availableCopies < 1 ? "badge-low" : "badge-ok"}`} style={{ fontSize: 11, padding: "2px 6px" }}>Còn {book.availableCopies}</span>
@@ -280,22 +335,43 @@ export default function Books() {
                 <div className="book-card-content">
                   {book.category && <div className="book-card-category">{book.category}</div>}
                   <div className="book-card-title" onClick={() => navigate(`/books/${book._id}`)}>{book.title}</div>
-                  <div className="book-card-author">{book.author}</div>
+                  <div className="book-card-author" style={{ marginBottom: 8 }}>{book.author}</div>
                   
-                  <div className="book-card-footer">
+                  <div style={{ marginTop: "auto" }}>
+                    {book.price > 0 && (
+                      <div style={{ fontWeight: 700, color: "var(--danger)", marginBottom: 12, fontSize: 16 }}>
+                        {book.price.toLocaleString("vi-VN")} ₫
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="book-card-footer" style={{ marginTop: 0 }}>
                     <span className={`badge ${book.availableCopies < 1 ? "badge-low" : "badge-ok"}`}>
                       Còn {book.availableCopies} cuốn
                     </span>
                     
                     <div style={{ display: "flex", gap: 8 }}>
-                      <button 
-                        className="btn btn-sm btn-accent" 
-                        onClick={() => handleAddToCart(book._id)} 
-                        disabled={book.availableCopies < 1}
-                        title="Thêm vào giỏ sách"
-                      >
-                        Thêm vào giỏ
-                      </button>
+                      {!book.isFlashSale && (
+                        <button 
+                          className="btn btn-sm btn-accent" 
+                          onClick={() => handleAddToCart(book._id, 'borrow')} 
+                          disabled={book.availableCopies < 1}
+                          title="Mượn sách"
+                        >
+                          Mượn sách
+                        </button>
+                      )}
+                      {book.price > 0 && (
+                        <button 
+                          className="btn btn-sm btn-warning" 
+                          onClick={() => handleAddToCart(book._id, 'buy')} 
+                          disabled={book.availableCopies < 1}
+                          title="Mua sách"
+                          style={{ background: "var(--warning)", color: "#fff", border: "none" }}
+                        >
+                          Mua sách
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

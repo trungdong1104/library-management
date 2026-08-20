@@ -15,7 +15,7 @@ export const getMemberById = async (req, res) => {
     const member = await User.findById(req.params.id).select("-password");
     if (!member) return res.status(404).json({ message: "User not found" });
     const borrows = await Borrow.find({ userId: req.params.id })
-      .populate("bookId", "title author")
+      .populate("books.bookId", "title author")
       .sort({ createdAt: -1 });
     res.json({ member, borrows });
   } catch (err) {

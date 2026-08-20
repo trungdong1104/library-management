@@ -23,6 +23,7 @@ import SwapAdmin from "./pages/SwapAdmin";
 import Cart from "./pages/Cart";
 import ReturnList from "./pages/ReturnList";
 import AdminReturn from "./pages/AdminReturn";
+import AdminFlashSale from "./pages/AdminFlashSale";
 import FloatingChatbot from "./components/FloatingChatbot";
 import AppLayout from "./components/AppLayout";
 
@@ -53,6 +54,7 @@ function App() {
           <Route path="/admin/returns" element={<AppLayout><ProtectedRoute><AdminReturn /></ProtectedRoute></AppLayout>} />
           <Route path="/my-swaps" element={<AppLayout><ProtectedRoute><MySwaps /></ProtectedRoute></AppLayout>} />
           <Route path="/admin/swaps" element={<AppLayout><ProtectedRoute><SwapAdmin /></ProtectedRoute></AppLayout>} />
+          <Route path="/admin/flash-sale" element={<AppLayout><ProtectedRoute><AdminFlashSale /></ProtectedRoute></AppLayout>} />
           
           <Route path="*" element={<Navigate to="/books" replace />} />
         </Routes>

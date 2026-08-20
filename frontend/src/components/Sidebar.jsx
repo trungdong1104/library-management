@@ -2,6 +2,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
 import api from "../services/api";
+import socket from "../services/socket";
 
 export default function Sidebar() {
   const { user, logout } = useAuth();
@@ -11,6 +12,7 @@ export default function Sidebar() {
 
   const [notifications, setNotifications] = useState([]);
   const [showNotif, setShowNotif] = useState(false);
+  const [adminBadges, setAdminBadges] = useState({ orders: 0, borrows: 0, returns: 0, support: 0 });
 
   const fetchNotifications = async () => {
     if (!user) return;
@@ -22,13 +24,56 @@ export default function Sidebar() {
     }
   };
 
+  const fetchAdminBadges = async () => {
+    if (!canManage) return;
+    try {
+      const res = await api.get("/stats/admin-badges");
+      setAdminBadges(res.data);
+    } catch (err) {
+      console.error("Lỗi lấy admin badges:", err);
+    }
+  };
+
   useEffect(() => {
     if (user) {
       fetchNotifications();
       const interval = setInterval(fetchNotifications, 30000); // 30s
-      return () => clearInterval(interval);
+      
+      const onUpdate = () => fetchNotifications();
+      socket.on("orders_updated", onUpdate);
+      socket.on("borrows_updated", onUpdate);
+      socket.on("tickets_updated", onUpdate);
+
+      return () => {
+        clearInterval(interval);
+        socket.off("orders_updated", onUpdate);
+        socket.off("borrows_updated", onUpdate);
+        socket.off("tickets_updated", onUpdate);
+      };
     }
   }, [user]);
+
+  useEffect(() => {
+    if (canManage) {
+      fetchAdminBadges();
+      const interval = setInterval(fetchAdminBadges, 30000);
+      
+      const handleRefresh = () => fetchAdminBadges();
+      window.addEventListener("refreshAdminBadges", handleRefresh);
+      
+      socket.on("orders_updated", handleRefresh);
+      socket.on("borrows_updated", handleRefresh);
+      socket.on("tickets_updated", handleRefresh);
+      
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener("refreshAdminBadges", handleRefresh);
+        socket.off("orders_updated", handleRefresh);
+        socket.off("borrows_updated", handleRefresh);
+        socket.off("tickets_updated", handleRefresh);
+      };
+    }
+  }, [canManage]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -44,32 +89,31 @@ export default function Sidebar() {
   };
 
   let nav = [
-    { label: "Danh mục sách", path: "/books", icon: "📚" }
+    { label: "Danh mục sách", path: "/books" }
   ];
 
   if (!user) {
-    nav.push({ label: "Chợ đổi sách", path: "/swaps", icon: "♻️" });
+    nav.push({ label: "Chợ đổi sách", path: "/swaps" });
   } else if (canManage) {
     nav.push(
-      { label: "Danh sách đặt trước", path: "/reservations", icon: "📋" },
-      { label: "Mượn trả", path: "/borrows", icon: "🔄" },
-      { label: "Quản lý Trả sách", path: "/admin/returns", icon: "📦" },
-      { label: "Đơn mua sách", path: "/orders", icon: "📦" },
-      { label: "Chợ đổi sách", path: "/swaps", icon: "♻️" },
-      { label: "Quản lý Đổi sách", path: "/admin/swaps", icon: "🔄" },
-      { label: "Thành viên", path: "/members", icon: "👥" },
-      { label: "Quản lý Hỗ trợ", path: "/support", icon: "💬" },
-      { label: "Thống kê", path: "/statistics", icon: "📊" }
+      { label: "Danh sách đặt trước", path: "/reservations" },
+      { label: "Mượn trả", path: "/borrows" },
+      { label: "Quản lý Trả sách", path: "/admin/returns" },
+      { label: "Đơn mua sách", path: "/orders" },
+      { label: "Chợ đổi sách", path: "/swaps" },
+      { label: "Quản lý Đổi sách", path: "/admin/swaps" },
+      { label: "Quản lý Flash Sale", path: "/admin/flash-sale" },
+      { label: "Thành viên", path: "/members" },
+      { label: "Quản lý Hỗ trợ", path: "/support" },
+      { label: "Thống kê", path: "/statistics" }
     );
   } else {
     nav.push(
-      { label: "Giỏ sách", path: "/cart", icon: "🛒" },
-      { label: "Sách đã mượn", path: "/borrows", icon: "📖" },
-      { label: "Yêu cầu trả sách", path: "/returns", icon: "📝" },
-      { label: "Đơn mua sách", path: "/orders", icon: "📦" },
-      { label: "Chợ đổi sách", path: "/swaps", icon: "♻️" },
-      { label: "Sách đổi của tôi", path: "/my-swaps", icon: "📦" },
-      { label: "Liên hệ Admin", path: "/support", icon: "💬" }
+      { label: "Sách đã mượn", path: "/borrows" },
+      { label: "Yêu cầu trả sách", path: "/returns" },
+      { label: "Theo dõi đơn hàng", path: "/orders" },
+      { label: "Chợ đổi sách", path: "/swaps" },
+      { label: "Sách đổi của tôi", path: "/my-swaps" }
     );
   }
 
@@ -77,12 +121,8 @@ export default function Sidebar() {
     <>
       <aside className="app-sidebar">
         <div className="app-brand" onClick={() => navigate("/books")} style={{ cursor: "pointer" }}>
-        <div className="app-brand-icon">L</div>
-        <div>
-          <div className="app-brand-mark">Thư Viện</div>
-          <div className="app-brand-tag">Library System</div>
+          <div className="app-brand-mark" style={{ fontFamily: "'Brush Script MT', cursive", fontSize: "40px", color: "#ff4b2b", fontWeight: 400 }}>Thư Viện</div>
         </div>
-      </div>
       
       <nav className="app-nav">
         {nav.map((item, idx) => (
@@ -97,53 +137,71 @@ export default function Sidebar() {
               }
             }}
           >
-            <span>{item.icon}</span>
-            {item.label}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+              <span>{item.label}</span>
+              {canManage && item.path === "/orders" && adminBadges.orders > 0 && <span className="nav-badge">{adminBadges.orders}</span>}
+              {canManage && item.path === "/borrows" && adminBadges.borrows > 0 && <span className="nav-badge">{adminBadges.borrows}</span>}
+              {canManage && item.path === "/admin/returns" && adminBadges.returns > 0 && <span className="nav-badge">{adminBadges.returns}</span>}
+              {canManage && item.path === "/support" && adminBadges.support > 0 && <span className="nav-badge">{adminBadges.support}</span>}
+            </div>
           </button>
         ))}
 
+
+      </nav>
+
+      <div className="app-user-section" style={{ display: "flex", alignItems: "center", gap: "16px" }}>
         {user && (
-          <div style={{ marginTop: 8 }}>
-            <button className="app-nav-btn" onClick={() => setShowNotif(!showNotif)}>
-              <span>🔔</span>
-              Thông báo
+          <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+            {!canManage && (
+              <>
+                <button onClick={() => navigate("/cart")} title="Giỏ sách" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-main)", padding: "4px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                  </svg>
+                </button>
+                <button onClick={() => navigate("/support")} title="Liên hệ Admin" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-main)", padding: "4px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                  </svg>
+                </button>
+              <button onClick={() => setShowNotif(!showNotif)} title="Thông báo" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-main)", padding: "4px", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
                 {unreadCount > 0 && (
-                  <span style={{ background: "var(--danger)", color: "#fff", fontSize: 11, padding: "2px 6px", borderRadius: 10, marginLeft: "auto", fontWeight: "bold" }}>
+                  <span style={{ position: "absolute", top: 0, right: 0, background: "var(--danger)", color: "#fff", fontSize: 10, padding: "2px 5px", borderRadius: 10, fontWeight: "bold", transform: "translate(25%, -25%)" }}>
                     {unreadCount}
                   </span>
                 )}
-            </button>
+              </button>
+            </>
+            )}
           </div>
         )}
-      </nav>
-
-      <div className="app-user-section">
         {user ? (
           <>
             <div 
               className="app-user-info" 
               onClick={() => navigate("/profile")} 
-              style={{ cursor: "pointer", padding: "4px 8px", borderRadius: "var(--radius-sm)", transition: "background 0.2s", marginBottom: "8px" }}
+              style={{ cursor: "pointer", padding: "4px 8px", borderRadius: "var(--radius-sm)", transition: "background 0.2s" }}
               onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-hover)"}
               onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
               title="Xem hồ sơ cá nhân"
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{ width: 28, height: 28, borderRadius: 14, background: "var(--primary-light)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>
-                  👤
-                </div>
-                <div style={{ overflow: "hidden" }}>
-                  <span className="app-user-name" style={{ display: "block", fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.name}</span>
-                  <span className="app-user-role" style={{ fontSize: 11, color: "var(--text-muted)", display: "block" }}>{user.role}</span>
-                </div>
+              <div style={{ overflow: "hidden", display: "flex", alignItems: "center", gap: 8 }}>
+                <span className="app-user-name" style={{ display: "block", fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.name}</span>
               </div>
             </div>
-            <button className="btn btn-ghost btn-sm" style={{ width: "100%" }} onClick={logout}>Đăng xuất</button>
+            <button className="btn btn-ghost btn-sm" onClick={logout} style={{ padding: "6px 10px" }}>Đăng xuất</button>
           </>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => navigate("/login")}>Đăng nhập</button>
-            <button className="btn btn-ghost" style={{ width: "100%" }} onClick={() => navigate("/register")}>Đăng ký</button>
+          <div style={{ display: "flex", flexDirection: "row", gap: 8 }}>
+            <button className="btn btn-primary btn-sm" onClick={() => navigate("/login")}>Đăng nhập</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate("/register")}>Đăng ký</button>
           </div>
         )}
       </div>

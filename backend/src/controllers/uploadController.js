@@ -10,6 +10,16 @@ export const uploadBookCover = async (req, res) => {
   }
 };
 
+export const uploadMultipleBookCovers = async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) return res.status(400).json({ message: "Không có file nào được upload" });
+    const imageUrls = req.files.map(file => `/uploads/books/${file.filename}`);
+    res.json({ imageUrls });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 export const deleteBookCover = async (req, res) => {
   try {
     const { filename } = req.params;

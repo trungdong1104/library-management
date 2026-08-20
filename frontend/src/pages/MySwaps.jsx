@@ -89,7 +89,7 @@ export default function MySwaps() {
       const res = await api.post("/upload/swap-cover", formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
-      setNewBook({ ...newBook, coverImage: res.data.filePath });
+      setNewBook({ ...newBook, coverImage: res.data.imageUrl });
     } catch (err) {
       setMessage({ type: "error", text: "Lỗi tải ảnh lên." });
     } finally {

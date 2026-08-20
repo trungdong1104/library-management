@@ -29,6 +29,9 @@ export const createTicket = async (req, res) => {
       await Notification.insertMany(adminNotifications);
     }
 
+    const io = req.app.get("io");
+    if (io) io.emit("tickets_updated");
+
     res.status(201).json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -105,6 +108,9 @@ export const replyTicket = async (req, res) => {
       }
     }
 
+    const io = req.app.get("io");
+    if (io) io.emit("tickets_updated");
+
     res.json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -123,7 +129,62 @@ export const updateTicketStatus = async (req, res) => {
     ticket.status = status; // "open" or "resolved"
     await ticket.save();
 
+    const io = req.app.get("io");
+    if (io) io.emit("tickets_updated");
+
     res.json(ticket);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Delete a ticket
+// @route   DELETE /api/tickets/:id
+// @access  Private/Admin
+export const deleteTicket = async (req, res) => {
+  try {
+    const ticket = await Ticket.findById(req.params.id);
+    if (!ticket) return res.status(404).json({ message: "Không tìm thấy yêu cầu hỗ trợ." });
+
+    await ticket.deleteOne();
+
+    const io = req.app.get("io");
+    if (io) io.emit("tickets_updated");
+
+    res.json({ message: "Đã xóa cuộc nói chuyện." });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Create a ticket by admin for a user
+// @route   POST /api/tickets/admin
+// @access  Private/Admin
+export const createAdminTicket = async (req, res) => {
+  try {
+    const { userId, subject, message } = req.body;
+    if (!userId || !subject || !message) {
+      return res.status(400).json({ message: "Vui lòng nhập đủ thông tin." });
+    }
+
+    const ticket = await Ticket.create({
+      userId,
+      subject,
+      message,
+      status: "open",
+      createdByAdmin: true,
+    });
+
+    await Notification.create({
+      userId,
+      message: `Quản trị viên đã gửi cho bạn một tin nhắn mới: "${subject}"`,
+      link: "/support",
+    });
+
+    const io = req.app.get("io");
+    if (io) io.emit("tickets_updated");
+
+    res.status(201).json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

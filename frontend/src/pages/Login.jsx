@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -8,7 +8,8 @@ export default function Login() {
   const [error, setError] = useState("");
   const { login } = useAuth();
   const navigate = useNavigate();
-
+  const location = useLocation();
+  const successMessage = location.state?.message;
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -38,6 +39,7 @@ export default function Login() {
           <div style={{ textAlign: "right", marginTop: -8, marginBottom: 16 }}>
             <Link className="link" to="/forgot-password" style={{ fontSize: 13 }}>Quên mật khẩu?</Link>
           </div>
+          {successMessage && <div className="alert alert-success" style={{ marginBottom: 16 }}>{successMessage}</div>}
           {error && <div className="alert alert-error">{error}</div>}
           <button type="submit" className="btn btn-primary" style={{ marginTop: 8 }}>Đăng nhập</button>
         </form>

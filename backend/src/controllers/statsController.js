@@ -1,6 +1,9 @@
 import Book from "../models/Book.js";
 import User from "../models/User.js";
 import Borrow from "../models/Borrow.js";
+import Order from "../models/Order.js";
+import ReturnRequest from "../models/ReturnRequest.js";
+import Ticket from "../models/Ticket.js";
 
 export const getOverview = async (req, res) => {
   try {
@@ -27,7 +30,8 @@ export const getMostBorrowed = async (req, res) => {
   try {
     const limit = Number(req.query.limit) || 5;
     const result = await Borrow.aggregate([
-      { $group: { _id: "$bookId", borrowCount: { $sum: 1 } } },
+      { $unwind: "$books" },
+      { $group: { _id: "$books.bookId", borrowCount: { $sum: "$books.quantity" } } },
       { $sort: { borrowCount: -1 } },
       { $limit: limit },
       {
@@ -97,6 +101,26 @@ export const getBooksByCategory = async (req, res) => {
     }));
     
     res.json(formatted);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+export const getAdminBadges = async (req, res) => {
+  try {
+    const [pendingOrders, pendingBorrows, pendingReturns, openTickets] = await Promise.all([
+      Order.countDocuments({ status: "pending" }),
+      Borrow.countDocuments({ status: "borrowed", deliveryStatus: "pending" }),
+      ReturnRequest.countDocuments({ status: "pending" }),
+      Ticket.countDocuments({ status: "open" }),
+    ]);
+
+    res.json({
+      orders: pendingOrders,
+      borrows: pendingBorrows,
+      returns: pendingReturns,
+      support: openTickets,
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

@@ -99,56 +99,73 @@ export default function SwapHub() {
         </div>
       </div>
 
-      <div className="grid">
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
         {books.map(book => (
-          <div key={book._id} className="card book-card">
-            <div className="book-cover">
+          <div key={book._id} style={{ background: "var(--bg-card)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)", display: "flex", gap: 32, position: "relative" }}>
+            <div style={{ width: 150, height: 210, flexShrink: 0, borderRadius: 8, overflow: "hidden", border: "1px solid var(--border-light)", backgroundColor: "var(--bg-hover)" }}>
               {book.coverImage ? (
-                <img src={book.coverImage.startsWith("http") ? book.coverImage : getCoverUrl(book.coverImage)} alt={book.title} />
+                <img src={book.coverImage.startsWith("http") ? book.coverImage : getCoverUrl(book.coverImage)} alt={book.title} style={{ width: "100%", height: "100%", display: "block", objectFit: "cover" }} />
               ) : (
-                <div style={{ width: "100%", height: "100%", background: "#f0f0f0", display: "flex", alignItems: "center", justifyContent: "center", color: "#aaa" }}>
+                <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#aaa", fontSize: 13 }}>
                   Chưa có ảnh
                 </div>
               )}
             </div>
-            <div className="book-info">
-              <h3 className="book-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                {book.title}
+            
+            <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <h3 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 8px 0", color: "var(--text-main)" }}>
+                    {book.title}
+                  </h3>
+                  <p style={{ margin: "0 0 16px 0", fontSize: 16, color: "var(--text-muted)" }}>
+                    bởi <span style={{ fontWeight: 600, color: "var(--text-main)" }}>{book.author}</span>
+                  </p>
+                </div>
                 <button 
                   className="btn btn-ghost btn-sm" 
                   onClick={() => setViewingBook(book)}
-                  style={{ padding: "4px 8px", fontSize: 14 }}
+                  style={{ padding: "8px", fontSize: 18, color: "var(--primary-main)", background: "var(--primary-light)", borderRadius: "var(--radius-full)" }}
                   title="Xem chi tiết"
                 >
                   🔍
                 </button>
-              </h3>
-              <p className="book-author">{book.author}</p>
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <span className="badge badge-low" style={{ fontSize: 11 }}>{book.category}</span>
-                <span className="badge badge-medium" style={{ background: "var(--warning-light)", color: "var(--warning)", fontSize: 11 }}>{book.condition}</span>
               </div>
-              <p style={{ fontSize: 12, marginTop: 8, color: "var(--text-muted)" }}>
-                Chủ sách: <strong>{book.userId?.name}</strong>
-              </p>
-              <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+
+              <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                <span className="badge badge-low" style={{ fontSize: 13, padding: "4px 12px" }}>{book.category}</span>
+                <span className="badge badge-medium" style={{ background: "var(--warning-light)", color: "var(--warning)", fontSize: 13, padding: "4px 12px" }}>Tình trạng: {book.condition}</span>
+              </div>
+              
+              <div style={{ padding: 16, background: "var(--bg-body)", borderRadius: 8, marginBottom: "auto" }}>
+                <p style={{ margin: 0, fontSize: 14, color: "var(--text-main)" }}>
+                  Sách của: <strong>{book.userId?.name}</strong>
+                </p>
+                {book.description && (
+                  <p style={{ margin: "8px 0 0 0", fontSize: 14, color: "var(--text-muted)", fontStyle: "italic" }}>
+                    "{book.description}"
+                  </p>
+                )}
+              </div>
+
+              <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 24 }}>
+                {isAdmin && (
+                  <button 
+                    className="btn btn-ghost"
+                    style={{ border: "1px solid var(--danger)", color: "var(--danger)" }}
+                    title="Admin Xóa Sách"
+                    onClick={() => setAdminDeletingBook(book)}
+                  >
+                    🗑️ Xóa Sách Này
+                  </button>
+                )}
                 <button 
                   className="btn btn-primary" 
-                  style={{ flex: 1 }}
+                  style={{ padding: "10px 24px" }}
                   onClick={() => handleOpenModal(book)}
                 >
                   Đề nghị đổi sách
                 </button>
-                {isAdmin && (
-                  <button 
-                    className="btn btn-ghost"
-                    style={{ border: "1px solid var(--danger)", color: "var(--danger)", padding: "0 12px" }}
-                    title="Admin Xóa Sách"
-                    onClick={() => setAdminDeletingBook(book)}
-                  >
-                    🗑️ Xóa
-                  </button>
-                )}
               </div>
             </div>
           </div>

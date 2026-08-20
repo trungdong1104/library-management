@@ -19,6 +19,10 @@ const ticketSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    createdByAdmin: {
+      type: Boolean,
+      default: false,
+    },
     replies: [
       {
         senderRole: { type: String, enum: ["user", "admin"] },

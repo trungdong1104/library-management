@@ -7,6 +7,7 @@ export default function Members() {
   const [selected, setSelected] = useState(null);
   const [message, setMessage] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [messageModal, setMessageModal] = useState({ isOpen: false, user: null, subject: "", message: "" });
   const { user } = useAuth();
 
   const filteredMembers = members.filter(m => {
@@ -25,8 +26,14 @@ export default function Members() {
 
   const handleSelect = async (id) => {
     if (selected?.member._id === id) { setSelected(null); return; }
-    const res = await api.get(`/members/${id}`);
-    setSelected(res.data);
+    try {
+      const res = await api.get(`/members/${id}`);
+      setSelected(res.data);
+      setMessage(null);
+    } catch (err) {
+      console.error(err);
+      setMessage({ type: "error", text: "Không thể tải thông tin chi tiết: " + (err.response?.data?.message || err.message) });
+    }
   };
 
   const handleDelete = async (id, name) => {
@@ -48,6 +55,22 @@ export default function Members() {
       fetchMembers();
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Cập nhật quyền thất bại." });
+    }
+  };
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!messageModal.subject || !messageModal.message) return;
+    try {
+      await api.post("/tickets/admin", {
+        userId: messageModal.user._id,
+        subject: messageModal.subject,
+        message: messageModal.message
+      });
+      setMessage({ type: "success", text: `Đã gửi tin nhắn cho ${messageModal.user.name}` });
+      setMessageModal({ isOpen: false, user: null, subject: "", message: "" });
+    } catch (err) {
+      setMessage({ type: "error", text: err.response?.data?.message || "Gửi tin nhắn thất bại." });
     }
   };
 
@@ -92,7 +115,13 @@ export default function Members() {
               {filteredMembers.map((m) => (
                 <React.Fragment key={m._id}>
                   <tr>
-                    <td style={{ fontWeight: 500, color: "var(--text-main)" }}>{m.name}</td>
+                    <td
+                      style={{ fontWeight: 500, color: "var(--text-main)", cursor: "pointer", textDecoration: "underline", userSelect: "none" }}
+                      onClick={() => handleSelect(m._id)}
+                      title="Nhấn để xem chi tiết"
+                    >
+                      {m.name}
+                    </td>
                     <td style={{ color: "var(--text-muted)" }}>{m.email}</td>
                     <td style={{ textTransform: "capitalize" }}>
                       {m.role === "librarian" ? (
@@ -119,7 +148,14 @@ export default function Members() {
                           {selected?.member._id === m._id ? "Ẩn" : "Chi tiết"}
                         </button>
                         {user?.role === "admin" && (
-                          <button className="btn btn-danger btn-sm" onClick={() => handleDelete(m._id, m.name)}>Xóa</button>
+                          <>
+                            <button 
+                              className="btn btn-primary btn-sm" 
+                              style={{ background: "var(--info-light)", color: "var(--info)", border: "none" }}
+                              onClick={() => setMessageModal({ isOpen: true, user: m, subject: "", message: "" })}
+                            >Nhắn tin</button>
+                            <button className="btn btn-danger btn-sm" onClick={() => handleDelete(m._id, m.name)}>Xóa</button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -134,7 +170,7 @@ export default function Members() {
                           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                             {selected.borrows.map((b) => (
                               <div key={b._id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bg-card)", padding: "12px 16px", borderRadius: "var(--radius-md)", border: "1px solid var(--border-light)" }}>
-                                <span style={{ fontWeight: 500 }}>{b.bookId?.title}</span>
+                                <span style={{ fontWeight: 500 }}>{b.books?.map(item => item.bookId?.title).filter(Boolean).join(", ")}</span>
                                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                                   <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{new Date(b.borrowDate).toLocaleDateString("vi-VN")}</span>
                                   <span className={`badge ${b.status === "returned" ? "badge-ok" : "badge-low"}`}>
@@ -152,6 +188,48 @@ export default function Members() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Message Modal */}
+      {messageModal.isOpen && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000,
+          animation: "fadeIn 0.2s ease-out"
+        }}>
+          <div style={{
+            background: "var(--bg-card)", padding: 24, borderRadius: "var(--radius-lg)", width: "100%", maxWidth: 500,
+            boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
+          }}>
+            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16, color: "var(--text-main)" }}>Gửi tin nhắn cho {messageModal.user?.name}</h3>
+            <form onSubmit={handleSendMessage}>
+              <div className="field">
+                <label>Chủ đề</label>
+                <input 
+                  type="text" 
+                  value={messageModal.subject} 
+                  onChange={(e) => setMessageModal({ ...messageModal, subject: e.target.value })} 
+                  required 
+                  placeholder="Ví dụ: Nhắc nhở trả sách..."
+                />
+              </div>
+              <div className="field">
+                <label>Nội dung</label>
+                <textarea 
+                  rows={4}
+                  value={messageModal.message} 
+                  onChange={(e) => setMessageModal({ ...messageModal, message: e.target.value })} 
+                  required 
+                  placeholder="Nội dung tin nhắn..."
+                />
+              </div>
+              <div style={{ display: "flex", gap: 12, marginTop: 24, justifyContent: "flex-end" }}>
+                <button type="button" className="btn btn-ghost" onClick={() => setMessageModal({ isOpen: false, user: null, subject: "", message: "" })}>Hủy</button>
+                <button type="submit" className="btn btn-primary">Gửi</button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </>

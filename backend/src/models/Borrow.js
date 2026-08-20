@@ -44,6 +44,7 @@ const borrowSchema = new mongoose.Schema(
     shippingFee: { type: Number, default: 0 },
     paymentMethod: { type: String, enum: ['cod', 'momo', 'bank'], default: 'cod' },
     paymentStatus: { type: String, enum: ['pending', 'paid'], default: 'pending' },
+    orderCode: { type: Number, unique: true, sparse: true },
     returnShippingFee: { type: Number, default: 0 },
     returnPaymentMethod: { type: String, enum: ['cod', 'momo', 'bank'] },
     returnPaymentStatus: { type: String, enum: ['pending', 'paid'], default: 'pending' },

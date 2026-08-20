@@ -41,15 +41,11 @@ export default function FloatingChatbot() {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!input.trim()) return;
-
-    const userMsg = input.trim();
-    setInput("");
+  const sendMessage = async (text) => {
+    if (!text.trim()) return;
     
     // Add user message to UI
-    const newMessages = [...messages, { role: "user", content: userMsg }];
+    const newMessages = [...messages, { role: "user", content: text }];
     setMessages(newMessages);
     setLoading(true);
 
@@ -73,6 +69,18 @@ export default function FloatingChatbot() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const userMsg = input.trim();
+    if (!userMsg) return;
+    setInput("");
+    sendMessage(userMsg);
+  };
+
+  const handleSuggestion = (text) => {
+    sendMessage(text);
   };
 
   if (!isOpen) {
@@ -141,6 +149,29 @@ export default function FloatingChatbot() {
         )}
         <div ref={messagesEndRef} />
       </div>
+
+      {messages.length === 1 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 16px 12px" }}>
+          {["Sách văn học mới nhất?", "Có sách nào về lịch sử hay không?", "Gợi ý sách lập trình cơ bản"].map((sug, i) => (
+            <button 
+              key={i} 
+              onClick={() => handleSuggestion(sug)}
+              style={{
+                background: "var(--primary-light)",
+                color: "var(--primary)",
+                border: "1px solid var(--primary)",
+                borderRadius: "16px",
+                padding: "6px 12px",
+                fontSize: "12px",
+                cursor: "pointer",
+                transition: "all 0.2s"
+              }}
+            >
+              {sug}
+            </button>
+          ))}
+        </div>
+      )}
 
       <form className="chatbot-input" onSubmit={handleSubmit}>
         <input 

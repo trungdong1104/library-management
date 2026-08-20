@@ -3,6 +3,7 @@ import Book from "../models/Book.js";
 import Reservation from "../models/Reservation.js";
 import Notification from "../models/Notification.js";
 import Cart from "../models/Cart.js";
+import User from "../models/User.js";
 
 const DEFAULT_BORROW_DAYS = 14;
 
@@ -91,11 +92,13 @@ export const confirmBorrow = async (req, res) => {
       paymentMethod: paymentMethod || 'cod'
     });
 
-    // Xóa giỏ hàng nếu mượn từ giỏ hàng
     if (cart) {
       cart.items = [];
       await cart.save();
     }
+
+    const io = req.app.get("io");
+    if (io) io.emit("borrows_updated");
 
     res.status(201).json(borrow);
   } catch (err) {
@@ -120,8 +123,11 @@ export const returnBook = async (req, res) => {
         await book.save();
       }
     }
-    
     await borrow.save();
+
+    const io = req.app.get("io");
+    if (io) io.emit("borrows_updated");
+
     res.json(borrow);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -157,6 +163,9 @@ export const extendBorrow = async (req, res) => {
     currentDueDate.setDate(currentDueDate.getDate() + days);
     borrow.dueDate = currentDueDate;
     await borrow.save();
+
+    const io = req.app.get("io");
+    if (io) io.emit("borrows_updated");
 
     res.json(borrow);
   } catch (err) {
@@ -199,8 +208,11 @@ export const updateDeliveryStatus = async (req, res) => {
         }
       }
     }
-
     await borrow.save();
+
+    const io = req.app.get("io");
+    if (io) io.emit("borrows_updated");
+
     res.json(borrow);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -208,3 +220,46 @@ export const updateDeliveryStatus = async (req, res) => {
 };
 
 // Xóa requestReturn vì đã có luồng trả sách mới
+
+export const cancelUserBorrow = async (req, res) => {
+  try {
+    const borrow = await Borrow.findById(req.params.id);
+    
+    if (!borrow) return res.status(404).json({ message: "Không tìm thấy đơn mượn sách" });
+    if (borrow.userId.toString() !== req.user.id) return res.status(403).json({ message: "Không có quyền thực hiện" });
+    if (borrow.deliveryStatus !== "pending") return res.status(400).json({ message: "Chỉ có thể hủy đơn đang chờ xử lý" });
+
+    borrow.deliveryStatus = "cancelled";
+    borrow.status = "cancelled";
+    borrow.trackingTimeline.push({ status: "cancelled", message: "Người dùng đã tự hủy đơn mượn sách." });
+    await borrow.save();
+
+    for (const item of borrow.books) {
+      const book = await Book.findById(item.bookId);
+      if (book) {
+        book.availableCopies += item.quantity;
+        await book.save();
+      }
+    }
+
+    const admins = await User.find({ role: { $in: ["admin", "librarian"] } });
+    for (const admin of admins) {
+      await Notification.create({
+        userId: admin._id,
+        message: `Người dùng ${req.user.name || "một thành viên"} đã hủy một đơn Mượn sách.`,
+        link: "/orders"
+      });
+    }
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("borrows_updated");
+      io.emit("orders_updated");
+      io.emit("notifications_updated");
+    }
+
+    res.json({ message: "Đã hủy đơn mượn sách thành công" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};

@@ -15,7 +15,7 @@ export default function Register() {
     setError("");
     try {
       await register(form);
-      navigate("/books");
+      navigate("/login", { state: { message: "Đăng ký thành công. Vui lòng đăng nhập!" } });
     } catch (err) {
       setError(err.response?.data?.message || "Đăng ký thất bại");
     }
