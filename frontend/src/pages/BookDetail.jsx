@@ -341,6 +341,16 @@ export default function BookDetail() {
             </div>
           </div>
           
+          {/* Mô tả sách */}
+          {book.description && (
+            <div style={{ background: "var(--bg-card)", borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)", padding: 24, marginBottom: 24 }}>
+              <h3 style={{ fontFamily: "var(--font-display)", fontSize: 18, marginBottom: 16 }}>Giới thiệu sách</h3>
+              <p style={{ fontSize: 14, color: "var(--text-main)", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                {book.description}
+              </p>
+            </div>
+          )}
+          
           {/* Khu vực Đánh giá & Bình luận */}
           <div style={{ background: "var(--bg-card)", borderRadius: "var(--radius-lg)", border: "1px solid var(--border-light)", padding: 24 }}>
             <h3 style={{ fontFamily: "var(--font-display)", fontSize: 18, marginBottom: 20 }}>Đánh giá & Bình luận</h3>
